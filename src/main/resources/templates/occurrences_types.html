@@ -386,7 +386,7 @@
 
                     <div class="card__body types-form">
 
-                        <div class="field types-form__full">
+                        <div class="field types-form__half">
                             <label class="field__label" for="tipo-nome">Nome</label>
                             <input class="input" type="text" id="tipo-nome" name="name"
                                    maxlength="100" required autocomplete="off"
@@ -397,6 +397,21 @@
                                 lançamento, então não pode repetir um tipo já cadastrado.
                             </p>
                             <p class="field__error is-hidden" id="erro-tipo-nome"></p>
+                        </div>
+
+                        <div class="field types-form__half">
+                            <label class="field__label" for="tipo-relacionamento">Relacionamento</label>
+                            <select class="select" id="tipo-relacionamento" name="relationship"
+                                    required aria-describedby="dica-tipo-relacionamento">
+                                <option value="" disabled selected>Selecione o relacionamento</option>
+                                <option value="MEMBER">Relac. Cooperado</option>
+                                <option value="NETWORK">Relac. Rede</option>
+                                <option value="BOTH">Ambos</option>
+                            </select>
+                            <p class="field__hint" id="dica-tipo-relacionamento">
+                                Define em qual aba do lançamento de ocorrência o tipo aparece.
+                            </p>
+                            <p class="field__error is-hidden" id="erro-tipo-relacionamento"></p>
                         </div>
                     </div>
 
@@ -418,12 +433,14 @@
                     <div class="table-wrap">
                         <table class="table table--cards types-table">
                             <caption class="visually-hidden">
-                                Todos os tipos de ocorrência cadastrados no sistema, com a
-                                situação de cada um e as ações de edição e desativação.
+                                Todos os tipos de ocorrência cadastrados no sistema, com o
+                                relacionamento e a situação de cada um e as ações de edição e
+                                desativação.
                             </caption>
                             <thead>
                                 <tr>
                                     <th scope="col">Tipo</th>
+                                    <th scope="col">Relacionamento</th>
                                     <th scope="col">Situação</th>
                                     <th scope="col"><span class="visually-hidden">Ações</span></th>
                                 </tr>
@@ -462,8 +479,9 @@
 <!-- ==================================================================
      Modal de edição do tipo
 
-     Só o nome é editável: a situação tem gesto próprio na linha da tabela,
-     e repeti-la aqui daria dois caminhos para a mesma mudança.
+     Nome e relacionamento são editáveis: a situação tem gesto próprio na
+     linha da tabela, e repeti-la aqui daria dois caminhos para a mesma
+     mudança.
 
      É <dialog> nativo de propósito: Esc, foco preso dentro e fundo inerte
      vêm do próprio elemento, sem JS para nada disso.
@@ -504,6 +522,21 @@
                         Até 100 caracteres, e não pode repetir outro tipo já cadastrado.
                     </p>
                     <p class="field__error is-hidden" id="erro-edicao-tipo-nome"></p>
+                </div>
+
+                <div class="field form-grid__full">
+                    <label class="field__label" for="edicao-tipo-relacionamento">Relacionamento</label>
+                    <select class="select" id="edicao-tipo-relacionamento" name="relationship"
+                            aria-describedby="dica-edicao-tipo-relacionamento">
+                        <option value="MEMBER">Relac. Cooperado</option>
+                        <option value="NETWORK">Relac. Rede</option>
+                        <option value="BOTH">Ambos</option>
+                    </select>
+                    <p class="field__hint" id="dica-edicao-tipo-relacionamento">
+                        Vale para os próximos lançamentos; as ocorrências já lançadas com
+                        este tipo continuam como estão.
+                    </p>
+                    <p class="field__error is-hidden" id="erro-edicao-tipo-relacionamento"></p>
                 </div>
             </div>
         </div>

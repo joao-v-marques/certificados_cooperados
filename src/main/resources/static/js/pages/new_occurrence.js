@@ -7,6 +7,10 @@
  * do lado escolhido fica visível e habilitado, e só ele vai no corpo; o outro
  * id segue como null.
  *
+ * O relacionamento também decide os tipos oferecidos: a lista de ativos vem uma
+ * vez só e é filtrada aqui a cada troca de lado, pelo campo `relationship` de
+ * cada tipo (MEMBER, NETWORK ou BOTH). O backend cobra a mesma regra.
+ *
  * Contrato com o HTML (data-*):
  *   [data-occurrence-form]                formulário, submit interceptado
  *   [data-requester-switch]               radios name="requesterKind" (cooperado | rede)
@@ -25,7 +29,7 @@
  * específico de um campo continua no <p class="field__error"> dele.
  */
 
-import {dismissNotifications, notifyError, notifySuccess} from "../utils/notyf.js";
+import {dismissNotifications, notifyError, notifySuccess, notifyWarning} from "../utils/notyf.js";
 
 const OCCURRENCES_URL = "/certificados-cooperados/api/v1/occurrences";
 const OCCURRENCE_TYPES_URL = "/certificados-cooperados/api/v1/occurrence-types";
@@ -33,6 +37,16 @@ const ACTIVE_MEMBERS_URL = "/certificados-cooperados/api/v1/cooperative-members?
 
 // Esta lista traz ativos e inativos; o filtro dos ativos é feito aqui.
 const PROVIDERS_URL = "/certificados-cooperados/api/v1/credentialed-providers";
+
+// Quais valores de `relationship` cada lado do formulário aceita.
+const TYPE_RELATIONSHIPS = {cooperado: ["MEMBER", "BOTH"], rede: ["NETWORK", "BOTH"]};
+
+const TYPE_PLACEHOLDER = "Selecione o tipo";
+const NO_TYPES_LABEL = "Nenhum tipo disponível para este relacionamento";
+const NO_TYPES_MESSAGE = "Nenhum tipo de ocorrência ativo para este relacionamento. Cadastre em Tipos de ocorrência.";
+
+// Tipos ativos que a API devolveu; null até a resposta chegar.
+let activeTypes = null;
 
 // Liga o campo que o backend devolve em `fields` aos elementos da tela.
 const FIELDS = {
@@ -101,6 +115,14 @@ function showFieldErrors(fields) {
 // `prepare` recebe a lista da API e devolve só o que vira opção, já no formato
 // {id, label} — é por ele que os credenciados são filtrados e ganham o tipo
 // no rótulo. Sem ele, cada item vira {id, name}.
+function buildOption(item) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    // textContent, e não innerHTML: o nome vem do banco.
+    option.textContent = item.label;
+    return option;
+}
+
 async function populateSelect({selectId, url, prepare, emptyLabel, emptyToast, errorLabel, errorToast}) {
     const select = document.getElementById(selectId);
 
@@ -128,13 +150,7 @@ async function populateSelect({selectId, url, prepare, emptyLabel, emptyToast, e
 
         const fragment = document.createDocumentFragment();
 
-        items.forEach(item => {
-            const option = document.createElement("option");
-            option.value = item.id;
-            // textContent, e não innerHTML: o nome vem do banco.
-            option.textContent = item.label;
-            fragment.appendChild(option);
-        });
+        items.forEach(item => fragment.appendChild(buildOption(item)));
 
         select.appendChild(fragment);
     } catch (error) {
@@ -169,14 +185,44 @@ const populateProvidersSelect = () => populateSelect({
     errorToast: "Não foi possível carregar a lista de credenciados. Atualize a página.",
 });
 
+function typeOptionsFor(kind) {
+    return activeTypes
+        .filter(type => TYPE_RELATIONSHIPS[kind].includes(type.relationship))
+        .map(type => ({id: type.id, label: type.name}));
+}
+
+// O lado é lido só quando a resposta chega: o usuário pode ter trocado de aba
+// durante a busca.
 const populateTypesSelect = () => populateSelect({
     selectId: "ocorrencia-tipo",
     url: OCCURRENCE_TYPES_URL,
-    emptyLabel: "Nenhum tipo de ocorrência disponível",
-    emptyToast: "Nenhum tipo de ocorrência está ativo. Procure o administrador.",
+    prepare: list => {
+        activeTypes = list;
+        return typeOptionsFor(currentRequesterKind());
+    },
+    emptyLabel: NO_TYPES_LABEL,
+    emptyToast: NO_TYPES_MESSAGE,
     errorLabel: "Não foi possível carregar os tipos",
     errorToast: "Não foi possível carregar os tipos de ocorrência. Atualize a página.",
 });
+
+/**
+ * Refaz as opções para o lado escolhido. O tipo já marcado continua marcado se
+ * também valer nesse lado (BOTH), para a troca de aba não apagar a escolha.
+ */
+function renderTypeOptions(kind) {
+    // Sem lista ainda: populateTypesSelect resolve quando a resposta chegar.
+    if (!activeTypes) return;
+
+    const select = document.getElementById("ocorrencia-tipo");
+    const selected = select.value;
+    const placeholder = select.options[0];
+    const items = typeOptionsFor(kind);
+
+    select.replaceChildren(placeholder, ...items.map(buildOption));
+    placeholder.textContent = items.length ? TYPE_PLACEHOLDER : NO_TYPES_LABEL;
+    select.value = items.some(item => String(item.id) === selected) ? selected : "";
+}
 
 /* =========================================================================
    Relacionamento (solicitante)
@@ -205,6 +251,8 @@ function syncRequesterFields() {
         field.querySelector("select").disabled = !active;
     });
 
+    renderTypeOptions(kind);
+
     if (kind === "rede" && !providersRequested) {
         providersRequested = true;
         populateProvidersSelect();
@@ -219,6 +267,12 @@ function initRequesterSwitch() {
         // O erro do lado que saiu de vista não deve reaparecer quando ele voltar.
         clearFieldErrors();
         syncRequesterFields();
+
+        // O select vazio sozinho pareceria tela quebrada; o aviso diz o que falta.
+        dismissNotifications();
+        if (activeTypes && !typeOptionsFor(currentRequesterKind()).length) {
+            notifyWarning(NO_TYPES_MESSAGE);
+        }
     });
 
     syncRequesterFields();

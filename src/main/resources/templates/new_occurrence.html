@@ -418,14 +418,15 @@
 
                             <div class="field form-grid__half">
                                 <label class="field__label" for="ocorrencia-tipo">Tipo de ocorrência</label>
-                                <!-- As opções são carregadas pelo JS (só tipos ativos). -->
+                                <!-- As opções são carregadas pelo JS: só tipos ativos, e
+                                     refeitas a cada troca de relacionamento. -->
                                 <select class="select" id="ocorrencia-tipo" name="occurrenceTypeId"
                                         required aria-describedby="dica-tipo">
                                     <option value="" disabled selected>Selecione o tipo</option>
                                 </select>
                                 <p class="field__hint" id="dica-tipo">
-                                    Se nenhum tipo descrever o caso, use "OUTROS" e detalhe nas
-                                    observações.
+                                    Só aparecem os tipos do relacionamento escolhido; se faltar
+                                    algum, cadastre em Tipos de ocorrência.
                                 </p>
                                 <p class="field__error is-hidden" id="erro-tipo"></p>
                             </div>

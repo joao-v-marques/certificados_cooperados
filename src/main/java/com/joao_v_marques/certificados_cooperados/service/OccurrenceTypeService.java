@@ -35,7 +35,7 @@ public class OccurrenceTypeService {
     public List<OccurrenceTypeResponse> findAllActiveTypes() {
         return occurrenceTypeRepository.findActiveOrderByName()
                 .stream()
-                .map(type -> new OccurrenceTypeResponse(type.getId(), type.getName(), type.isActive()))
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -50,6 +50,7 @@ public class OccurrenceTypeService {
         // Montar entidade, DTO nunca vira entidade sozinho
         OccurrenceType occurrenceType = new OccurrenceType();
         occurrenceType.setName(request.name().trim());
+        occurrenceType.setRelationship(request.relationship());
 
         OccurrenceType savedOccurrenceType = occurrenceTypeRepository.save(occurrenceType);
 
@@ -67,6 +68,7 @@ public class OccurrenceTypeService {
         }
 
         occurrenceType.setName(request.name().trim());
+        occurrenceType.setRelationship(request.relationship());
 
         return toResponse(occurrenceType);
     }
@@ -85,6 +87,7 @@ public class OccurrenceTypeService {
         return new OccurrenceTypeResponse(
             occurrenceType.getId(),
             occurrenceType.getName(),
+            occurrenceType.getRelationship(),
             occurrenceType.isActive()
         );
     }

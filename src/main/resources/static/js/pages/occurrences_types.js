@@ -4,9 +4,12 @@
  * Endpoints (todos sob o context-path da aplicação):
  *   GET    /api/v1/occurrence-types/all   lista com ativos e inativos, ordenada
  *                                         por nome — é a desta tela
- *   POST   /api/v1/occurrence-types       {name}      → 201 + o tipo criado
- *   PUT    /api/v1/occurrence-types/{id}  {name}      → 200 + o tipo atualizado
- *   DELETE /api/v1/occurrence-types/{id}  {isActive}  → 200 + o tipo atualizado
+ *   POST   /api/v1/occurrence-types       {name, relationship}  → 201 + o tipo criado
+ *   PUT    /api/v1/occurrence-types/{id}  {name, relationship}  → 200 + o tipo atualizado
+ *   DELETE /api/v1/occurrence-types/{id}  {isActive}            → 200 + o tipo atualizado
+ *
+ * `relationship` (MEMBER, NETWORK ou BOTH) decide em qual aba do lançamento de
+ * ocorrência o tipo aparece.
  *
  * O DELETE é soft: ele não apaga, grava `is_active`. Por isso serve tanto para
  * desativar (`false`) quanto para reativar (`true`) — o registro precisa
@@ -35,7 +38,9 @@
  *
  * Por id: tbodyOccurrenceTypes, cardOccurrenceTypesQtd,
  * cardOccurrenceTypesActiveQtd, cardOccurrenceTypesInactiveQtd,
- * tipo-nome/erro-tipo-nome e edicao-tipo-nome/erro-edicao-tipo-nome.
+ * tipo-nome/erro-tipo-nome, tipo-relacionamento/erro-tipo-relacionamento,
+ * edicao-tipo-nome/erro-edicao-tipo-nome e
+ * edicao-tipo-relacionamento/erro-edicao-tipo-relacionamento.
  *
  * O retorno de sucesso e de erro sai em toast (ver utils/notyf.js); o que é
  * específico de um campo continua no <p class="field__error"> dele. Com um
@@ -55,17 +60,22 @@ const API_ALL_URL = `${API_URL}/all`;
 // campo (`name`) em inputs diferentes.
 const FORM_FIELDS = {
     name: {inputId: "tipo-nome", errorId: "erro-tipo-nome"},
+    relationship: {inputId: "tipo-relacionamento", errorId: "erro-tipo-relacionamento"},
 };
 
 const EDIT_FIELDS = {
     name: {inputId: "edicao-tipo-nome", errorId: "erro-edicao-tipo-nome"},
+    relationship: {inputId: "edicao-tipo-relacionamento", errorId: "erro-edicao-tipo-relacionamento"},
 };
+
+const RELATIONSHIP_LABELS = {MEMBER: "Cooperado", NETWORK: "Rede", BOTH: "Ambos"};
 
 /**
  * Último resultado do GET, guardado por id.
  *
  * Os modais são preenchidos a partir daqui, e não de uma nova chamada: a
- * listagem já traz nome e situação, que é tudo que as duas telas mostram.
+ * listagem já traz nome, relacionamento e situação, que é tudo que as duas
+ * telas mostram.
  */
 const typesById = new Map();
 
@@ -120,6 +130,17 @@ function showFieldErrors(fieldMap, fields) {
     });
 
     return firstInvalid;
+}
+
+// Campos obrigatórios barrados aqui: evita uma ida ao servidor para ouvir de
+// volta o que a tela já sabe. O resto da recusa continua sendo do backend.
+function validateTypeFields(name, relationship) {
+    const fields = {};
+
+    if (!name) fields.name = "Informe o nome do tipo de ocorrência.";
+    if (!relationship) fields.relationship = "Selecione o relacionamento do tipo de ocorrência.";
+
+    return fields;
 }
 
 function showModalError(element, message) {
@@ -205,6 +226,9 @@ function buildRow(occurrenceType) {
     row.innerHTML = `
         <td data-label="Tipo">
             <span class="${nameClass}">${escapeHtml(occurrenceType.name)}</span>
+        </td>
+        <td data-label="Relacionamento">
+            <span class="badge badge--neutral">${RELATIONSHIP_LABELS[occurrenceType.relationship] ?? ""}</span>
         </td>
         <td data-label="Situação">
             <span class="badge ${badgeClass}">${badgeLabel}</span>
@@ -321,18 +345,18 @@ async function handleSubmit(event) {
     const submitButton = form.querySelector('button[type="submit"]');
 
     const name = document.getElementById("tipo-nome").value.trim();
+    const relationship = document.getElementById("tipo-relacionamento").value;
 
-    // Campo obrigatório barrado aqui: evita uma ida ao servidor para ouvir de
-    // volta o que a tela já sabe. O resto da recusa continua sendo do backend.
-    if (!name) {
-        showFieldErrors(FORM_FIELDS, {name: "Informe o nome do tipo de ocorrência."})?.focus();
+    const missingFields = validateTypeFields(name, relationship);
+    if (Object.keys(missingFields).length) {
+        showFieldErrors(FORM_FIELDS, missingFields)?.focus();
         return;
     }
 
     submitButton.disabled = true;
 
     try {
-        const result = await apiRequest(API_URL, {method: "POST", body: {name}});
+        const result = await apiRequest(API_URL, {method: "POST", body: {name, relationship}});
         if (!result) return;
 
         if (!result.ok) {
@@ -387,6 +411,7 @@ function openEditModal(occurrenceType) {
     // sem depender de qual linha foi clicada por último.
     document.querySelector("[data-type-edit-form]").dataset.typeId = String(occurrenceType.id);
     input.value = occurrenceType.name;
+    document.getElementById("edicao-tipo-relacionamento").value = occurrenceType.relationship;
 
     modal.showModal();
     input.focus();
@@ -406,16 +431,18 @@ async function handleEditSubmit(event) {
     clearModalError(errorElement);
 
     const name = document.getElementById("edicao-tipo-nome").value.trim();
+    const relationship = document.getElementById("edicao-tipo-relacionamento").value;
 
-    if (!name) {
-        showFieldErrors(EDIT_FIELDS, {name: "Informe o nome do tipo de ocorrência."})?.focus();
+    const missingFields = validateTypeFields(name, relationship);
+    if (Object.keys(missingFields).length) {
+        showFieldErrors(EDIT_FIELDS, missingFields)?.focus();
         return;
     }
 
     submitButton.disabled = true;
 
     try {
-        const result = await apiRequest(`${API_URL}/${id}`, {method: "PUT", body: {name}});
+        const result = await apiRequest(`${API_URL}/${id}`, {method: "PUT", body: {name, relationship}});
         if (!result) return;
 
         if (!result.ok) {
@@ -429,7 +456,7 @@ async function handleEditSubmit(event) {
         // Fechar antes de avisar: com o <dialog> na top layer, o toast
         // desenhado embaixo dele passaria despercebido.
         modal.close();
-        notifySuccess(`O tipo agora se chama ${escapeHtml(result.body?.name ?? name)}.`);
+        notifySuccess(`${escapeHtml(result.body?.name ?? name)} foi atualizado.`);
 
         await populateOccurrenceTypesTable();
     } catch (error) {

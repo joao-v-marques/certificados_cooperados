@@ -19,6 +19,11 @@ public class OccurrenceType {
     @Column(name = "name", nullable = false, unique = true, length = 100)
     private String name;
 
+    // Define em qual relacionamento o tipo aparece no lançamento de ocorrência
+    @Enumerated(EnumType.STRING)
+    @Column(name = "relationship", nullable = false, length = 20)
+    private OccurrenceRelationship relationship = OccurrenceRelationship.MEMBER;
+
     // Campo de isActive para soft delete, remover das lógicas sem excluir
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;

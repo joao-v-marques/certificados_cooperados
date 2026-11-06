@@ -36,10 +36,8 @@
 /* --------------------------------------------------------------------------
    Formulário
 
-   O cadastro tem um campo só (o nome), e a situação não entra aqui: tipo novo
-   nasce ativo. Mesmo assim a grade de duas colunas fica declarada, porque é
-   ela que dá o mesmo respiro dos outros formulários da aplicação e acomoda um
-   segundo campo sem refazer o bloco.
+   Nome e relacionamento lado a lado. A situação não entra aqui: tipo novo nasce
+   ativo.
    -------------------------------------------------------------------------- */
 
 .types-form {
@@ -68,12 +66,12 @@
 /* --------------------------------------------------------------------------
    Tabela
 
-   São três colunas curtas: a largura mínima de 960px de .table faria a tabela
+   São quatro colunas curtas: a largura mínima de 960px de .table faria a tabela
    pedir scroll horizontal sem necessidade.
    -------------------------------------------------------------------------- */
 
 .types-table {
-  min-width: 520px;
+  min-width: 640px;
 }
 
 /* A coluna de ações não precisa de mais que os dois botões: sem isto ela

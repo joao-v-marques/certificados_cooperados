@@ -86,6 +86,12 @@ let deletingId = null;
  */
 let editOptionsPromise = null;
 
+/** Tipos ativos da edição aberta, filtrados a cada troca de relacionamento. */
+let editTypes = [];
+
+/** Quais valores de `relationship` cada lado aceita, como no lançamento. */
+const TYPE_RELATIONSHIPS = {cooperado: ["MEMBER", "BOTH"], rede: ["NETWORK", "BOTH"]};
+
 /** Liga o campo que o backend devolve em `fields` aos elementos do modal de
  *  edição. Mesmo arranjo do lançamento (js/pages/new_occurrence.js). */
 const EDIT_FIELDS = {
@@ -780,6 +786,39 @@ function fillEditSelect(select, items, currentValue, currentLabel, inactiveSuffi
     select.value = value;
 }
 
+/**
+ * Preenche o tipo com o que vale para `kind`. `keepValue` é a escolha que estava
+ * no select na troca de lado; ela só continua se também valer no novo lado.
+ *
+ * Ocorrência anterior à separação por relacionamento pode ter um tipo do outro
+ * lado. Ele entra como opção habilitada, e só no lado original: o backend aceita
+ * salvar sem trocar tipo nem lado, então bloquear aqui travaria a correção de
+ * uma data ou de uma observação.
+ *
+ * O response traz o tipo só pelo nome, sem id. Casar por nome é seguro:
+ * occurrence_types.name é UNIQUE no banco.
+ */
+function fillEditTypeSelect(occurrence, kind, keepValue = null) {
+    const onOriginalSide = kind === requesterOf(occurrence).kind;
+    const currentType = editTypes.find(type => type.name === occurrence.occurrenceTypeName);
+    const items = editTypes.filter(type => TYPE_RELATIONSHIPS[kind].includes(type.relationship));
+
+    if (onOriginalSide && currentType && !items.includes(currentType)) {
+        items.unshift({id: currentType.id, name: `${currentType.name} (mantido do lançamento)`});
+    }
+
+    const kept = items.some(item => String(item.id) === keepValue) ? keepValue : null;
+
+    fillEditSelect(
+        document.getElementById("edicao-tipo"),
+        items,
+        kept ?? (onOriginalSide ? currentType?.id : null),
+        onOriginalSide ? occurrence.occurrenceTypeName : null,
+        "(desativado)",
+        items.length ? "Selecione o tipo" : "Nenhum tipo disponível para este relacionamento",
+    );
+}
+
 async function openEditModal(occurrenceId) {
     const occurrence = occurrencesById.get(String(occurrenceId));
     if (!occurrence) return;
@@ -834,17 +873,8 @@ async function openEditModal(occurrenceId) {
     modal.querySelector(`[data-requester-switch] input[value="${requester.kind}"]`).checked = true;
     syncEditRequesterFields();
 
-    // O response traz o tipo só pelo nome, sem id. Casar por nome é seguro:
-    // occurrence_types.name é UNIQUE no banco.
-    const currentType = types.find(type => type.name === occurrence.occurrenceTypeName);
-
-    fillEditSelect(
-        document.getElementById("edicao-tipo"),
-        types,
-        currentType ? currentType.id : null,
-        occurrence.occurrenceTypeName,
-        "(desativado)",
-    );
+    editTypes = types;
+    fillEditTypeSelect(occurrence, requester.kind);
 
     const dateInput = document.getElementById("edicao-data");
     // Data futura é recusada pelo backend (@PastOrPresent); bloquear no seletor
@@ -991,6 +1021,15 @@ function initEditModal() {
         // O erro do lado que saiu de vista não deve reaparecer quando ele voltar.
         clearEditFieldErrors();
         syncEditRequesterFields();
+
+        const occurrence = occurrencesById.get(String(editingId));
+        if (occurrence) {
+            fillEditTypeSelect(
+                occurrence,
+                currentEditRequesterKind(),
+                document.getElementById("edicao-tipo").value,
+            );
+        }
     });
 
     // Só os botões fecham. Ao contrário do detalhe, aqui há texto digitado em

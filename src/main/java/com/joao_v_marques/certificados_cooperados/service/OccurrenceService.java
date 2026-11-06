@@ -5,6 +5,7 @@ import com.joao_v_marques.certificados_cooperados.dto.OccurrenceResponse;
 import com.joao_v_marques.certificados_cooperados.entity.CooperativeMember;
 import com.joao_v_marques.certificados_cooperados.entity.CredentialedProvider;
 import com.joao_v_marques.certificados_cooperados.entity.Occurrence;
+import com.joao_v_marques.certificados_cooperados.entity.OccurrenceRelationship;
 import com.joao_v_marques.certificados_cooperados.entity.OccurrenceType;
 import com.joao_v_marques.certificados_cooperados.entity.User;
 import com.joao_v_marques.certificados_cooperados.repository.CooperativeMemberRepository;
@@ -69,6 +70,7 @@ public class OccurrenceService {
         occurrence.setObservations(request.observations().trim());
         occurrence.setOccurrenceType(occurrenceType);
         applyRequester(occurrence, request);
+        validateTypeRelationship(occurrenceType, requesterSide(occurrence));
         occurrence.setInsertedBy(insertedBy);
 
         Occurrence saved = occurrenceRepository.save(occurrence);
@@ -94,11 +96,21 @@ public class OccurrenceService {
             throw new IllegalArgumentException("O tipo de ocorrência selecionado não está ativo.");
         }
 
+        // Guardados antes de alterar: é a comparação com eles que preserva os lançamentos antigos
+        Integer previousTypeId = occurrence.getOccurrenceType().getId();
+        OccurrenceRelationship previousSide = requesterSide(occurrence);
+
         // Atualizando entidade já existente
         occurrence.setOccurrenceDate(request.occurrenceDate());
         occurrence.setObservations(request.observations().trim());
         occurrence.setOccurrenceType(occurrenceType);
         applyRequester(occurrence, request);
+
+        // Ocorrência anterior à separação pode ter tipo do outro lado; corrigir data ou texto não a trava
+        OccurrenceRelationship currentSide = requesterSide(occurrence);
+        if (!occurrenceType.getId().equals(previousTypeId) || currentSide != previousSide) {
+            validateTypeRelationship(occurrenceType, currentSide);
+        }
 
         return toResponse(occurrence);
     }
@@ -142,6 +154,21 @@ public class OccurrenceService {
             occurrence.setCredentialedProvider(credentialedProvider);
             occurrence.setCooperativeMember(null);
         }
+    }
+
+    // O select já filtra pelo lado, mas a API continua alcançável por quem monta a requisição na mão
+    private void validateTypeRelationship(OccurrenceType occurrenceType, OccurrenceRelationship side) {
+        if (!occurrenceType.getRelationship().accepts(side)) {
+            throw new IllegalArgumentException(side == OccurrenceRelationship.NETWORK
+                    ? "Este tipo de ocorrência não se aplica ao relacionamento com a rede."
+                    : "Este tipo de ocorrência não se aplica ao relacionamento com o cooperado.");
+        }
+    }
+
+    private OccurrenceRelationship requesterSide(Occurrence occurrence) {
+        return occurrence.getCredentialedProvider() != null
+                ? OccurrenceRelationship.NETWORK
+                : OccurrenceRelationship.MEMBER;
     }
 
     private OccurrenceResponse toResponse(Occurrence occurrence) {
