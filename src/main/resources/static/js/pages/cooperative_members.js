@@ -11,8 +11,10 @@
  *   [data-date-readout]       campo de data com leitura ao vivo ("birth" ou
  *                             "admission"), escrita em [data-readout-for]
  *   [data-empty-state]        bloco de "nenhum cooperado cadastrado"
+ *   [data-kpi-*]              valores e notas dos cards de indicador
+ *   [data-profile-list]       listas do perfil dos ativos ("generation", "race")
  *
- * Por id: tbodyCooperativeMembers, cardCooperativeMembersQtd e os pares
+ * Por id: tbodyCooperativeMembers e os pares
  * campo/erro listados em FIELDS (nome, email, raça, nascimento, admissão, PCD).
  *
  * O sucesso sai em toast (ver utils/notyf.js). Com o modal aberto o toast
@@ -202,10 +204,190 @@ function updateAllReadouts() {
 }
 
 /* =========================================================================
+   Indicadores
+
+   Calculados aqui, com a lista que a tabela já pede, em vez de um endpoint
+   próprio: são contagens simples sobre um cadastro que cabe inteiro na tela.
+   Cadastro antigo, anterior aos campos de perfil, entra como "Sem informação"
+   no perfil e fica fora da média de tempo de cooperativa.
+   ========================================================================= */
+
+const integerFormat = new Intl.NumberFormat("pt-BR");
+const decimalFormat = new Intl.NumberFormat("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const percentFormat = new Intl.NumberFormat("pt-BR", {style: "percent", maximumFractionDigits: 1});
+
+// Mesma ordem e rótulos do enum Race. Ficam aqui porque o perfil mostra
+// também as categorias sem nenhum cooperado, que não vêm na lista.
+const RACES = [
+    {code: "WHITE", label: "Branca"},
+    {code: "BLACK", label: "Preta"},
+    {code: "BROWN", label: "Parda"},
+    {code: "YELLOW", label: "Amarela"},
+    {code: "INDIGENOUS", label: "Indígena"},
+    {code: "NOT_DECLARED", label: "Não declarada"},
+];
+
+// Da geração mais velha para a mais nova, como no enum Generation. O rótulo
+// vem da própria API (generationLabel).
+const GENERATION_ORDER = ["SILENT", "BABY_BOOMER", "GEN_X", "MILLENNIAL", "GEN_Z", "GEN_ALPHA"];
+
+const UNKNOWN_LABEL = "Sem informação";
+
+function kpi(name) {
+    return document.querySelector(`[data-kpi-${name}]`);
+}
+
+function plural(count, singular, pluralForm) {
+    return `${integerFormat.format(count)} ${count === 1 ? singular : pluralForm}`;
+}
+
+// Anos (com fração) de uma data "aaaa-mm-dd" até hoje. Date.UTC nas duas
+// pontas evita o deslocamento de fuso e de horário de verão.
+function yearsSince(isoDate) {
+    const [year, month, day] = isoDate.split("-").map(Number);
+    const now = new Date();
+    const start = Date.UTC(year, month - 1, day);
+    const end = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return (end - start) / (365.25 * 24 * 60 * 60 * 1000);
+}
+
+function renderActive(members, active) {
+    const total = members.length;
+    const inactive = total - active.length;
+
+    kpi("active").textContent = integerFormat.format(active.length);
+    kpi("active-meter").style.width = total > 0 ? `${(active.length / total) * 100}%` : "0";
+
+    kpi("active-note").innerHTML = total === 0
+        ? "Nenhum cooperado cadastrado ainda"
+        : `de <strong>${integerFormat.format(total)}</strong> cadastrados, ${plural(inactive, "inativo", "inativos")}`;
+}
+
+function renderAdmitted(members) {
+    const year = new Date().getFullYear();
+    const countIn = target => members.filter(member => member.admissionDate?.startsWith(`${target}-`)).length;
+
+    kpi("admitted-label").textContent = `Admitidos em ${year}`;
+    kpi("admitted").textContent = integerFormat.format(countIn(year));
+    kpi("admitted-note").innerHTML = `<strong>${integerFormat.format(countIn(year - 1))}</strong> em ${year - 1}`;
+}
+
+function renderTenure(active) {
+    const dated = active.filter(member => member.admissionDate);
+    const missing = active.length - dated.length;
+    const value = kpi("tenure");
+    const unit = kpi("tenure-unit");
+    const note = kpi("tenure-note");
+
+    if (dated.length === 0) {
+        value.textContent = "-";
+        unit.textContent = "";
+        note.textContent = active.length === 0
+            ? "Nenhum cooperado ativo"
+            : "Nenhum ativo tem data de admissão";
+        return;
+    }
+
+    const average = dated.reduce((sum, member) => sum + yearsSince(member.admissionDate), 0) / dated.length;
+    const shown = decimalFormat.format(average);
+
+    value.textContent = shown;
+    unit.textContent = shown === "1,0" ? "ano" : "anos";
+    note.textContent = missing > 0
+        ? `Entre os ativos; ${plural(missing, "está", "estão")} sem data de admissão`
+        : "Entre os cooperados ativos";
+}
+
+function renderPcd(active) {
+    const pcd = active.filter(member => member.isPcd).length;
+
+    kpi("pcd").textContent = integerFormat.format(pcd);
+    kpi("pcd-note").innerHTML = active.length === 0
+        ? "Nenhum cooperado ativo"
+        : `<strong>${percentFormat.format(pcd / active.length)}</strong> dos ativos`;
+}
+
+// Monta uma lista de medidores. `rows` é [{label, count, unknown}], já na
+// ordem de exibição; a barra é a parte do total de ativos.
+function renderMeterList(list, rows, total) {
+    list.innerHTML = "";
+
+    if (total === 0) {
+        const empty = document.createElement("li");
+        empty.className = "meter-list__empty";
+        empty.textContent = "Nenhum cooperado ativo para compor o perfil.";
+        list.appendChild(empty);
+        return;
+    }
+
+    rows.forEach(({label, count, unknown}) => {
+        const share = count / total;
+        const row = document.createElement("li");
+        row.className = unknown ? "meter-list__row is-unknown" : "meter-list__row";
+
+        row.innerHTML = `
+            <span class="meter-list__name">${escapeHtml(label)}</span>
+            <span class="meter-list__track" aria-hidden="true"><span class="meter-list__fill"></span></span>
+            <span class="meter-list__figure">
+                <span class="meter-list__count">${integerFormat.format(count)}</span>
+                <span class="meter-list__share">${percentFormat.format(share)}</span>
+            </span>
+        `;
+        row.querySelector(".meter-list__fill").style.width = `${share * 100}%`;
+
+        list.appendChild(row);
+    });
+}
+
+function renderProfile(active) {
+    // Geração: só as que têm alguém, na ordem cronológica. Mostrar a Geração
+    // Alpha com zero, por exemplo, só ocuparia espaço.
+    const generationRows = GENERATION_ORDER
+        .map(code => {
+            const members = active.filter(member => member.generation === code);
+            return {label: members[0]?.generationLabel ?? code, count: members.length};
+        })
+        .filter(row => row.count > 0);
+
+    // Raça/cor: todas as categorias, mesmo com zero (ausência também é
+    // informação aqui), da maior para a menor; "Não declarada" sempre no fim.
+    const raceRows = RACES
+        .map(({code, label}) => ({
+            code,
+            label,
+            count: active.filter(member => member.race === code).length,
+        }))
+        .sort((a, b) => {
+            if (a.code === "NOT_DECLARED") return 1;
+            if (b.code === "NOT_DECLARED") return -1;
+            return b.count - a.count;
+        });
+
+    const withoutGeneration = active.filter(member => !member.generation).length;
+    if (withoutGeneration > 0) generationRows.push({label: UNKNOWN_LABEL, count: withoutGeneration, unknown: true});
+
+    const withoutRace = active.filter(member => !member.race).length;
+    if (withoutRace > 0) raceRows.push({label: UNKNOWN_LABEL, count: withoutRace, unknown: true});
+
+    renderMeterList(document.querySelector('[data-profile-list="generation"]'), generationRows, active.length);
+    renderMeterList(document.querySelector('[data-profile-list="race"]'), raceRows, active.length);
+}
+
+function renderIndicators(members) {
+    const active = members.filter(member => member.isActive);
+
+    renderActive(members, active);
+    renderAdmitted(members);
+    renderTenure(active);
+    renderPcd(active);
+    renderProfile(active);
+}
+
+/* =========================================================================
    Listagem
    ========================================================================= */
 
-// Poular tabela de cooperados cadastrados
+// Preenche a tabela e, com a mesma lista, os indicadores do topo
 async function populateCooperativeMembersTable() {
     const tbodyCooperativeMembers = document.getElementById("tbodyCooperativeMembers");
     const emptyState = document.querySelector("[data-empty-state]");
@@ -213,8 +395,6 @@ async function populateCooperativeMembersTable() {
     tbodyCooperativeMembers.innerHTML = ``;
 
     const cooperativeMembersFragment = document.createDocumentFragment();
-
-    let cooperativeMembersQtd = 0;
 
     try {
         const response = await fetch(API_URL);
@@ -236,8 +416,6 @@ async function populateCooperativeMembersTable() {
         const cooperativeMembers = Array.isArray(responseJSON) ? responseJSON : [];
 
         cooperativeMembers.forEach(cooperativeMember => {
-            cooperativeMembersQtd++;
-
             const isActive = cooperativeMember.isActive;
 
             const badgeClass = isActive ? "badge--success" : "badge--negative";
@@ -262,8 +440,7 @@ async function populateCooperativeMembersTable() {
             cooperativeMembersFragment.appendChild(trCooperativeMembers);
         });
 
-        const cooperativeMembersCard = document.getElementById("cardCooperativeMembersQtd");
-        cooperativeMembersCard.innerText = cooperativeMembersQtd;
+        renderIndicators(cooperativeMembers);
 
         tbodyCooperativeMembers.appendChild(cooperativeMembersFragment);
 

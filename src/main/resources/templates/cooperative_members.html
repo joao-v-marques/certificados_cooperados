@@ -352,19 +352,80 @@
                 </header>
 
                 <!-- ==============================================================
-                     1. Indicador
-                     ============================================================== -->
-                <section aria-labelledby="titulo-indicador">
-                    <h2 class="visually-hidden" id="titulo-indicador">Resumo do cadastro</h2>
+                     1. Indicadores
 
-                    <div class="members-summary">
-                        <!-- TODO: preencher o valor com a contagem de cooperative_members
-                             vinda do backend. Fica "-" enquanto não houver dado. -->
+                     Tudo calculado no JS a partir da mesma lista que preenche a
+                     tabela (GET /cooperative-members): um carregamento só para
+                     a tela inteira. Cada valor nasce "-" e fica assim se a API
+                     falhar, para não afirmar um zero que não foi medido.
+                     ============================================================== -->
+                <section aria-labelledby="titulo-indicadores">
+                    <h2 class="visually-hidden" id="titulo-indicadores">Indicadores do cadastro</h2>
+
+                    <div class="stat-grid">
+                        <!-- O número que a tela lida primeiro: fundo invertido e um
+                             medidor da parte ativa dentro do total cadastrado. -->
+                        <article class="stat members-kpi--lead on-inverse">
+                            <p class="stat__label">Cooperados ativos</p>
+                            <p class="stat__value" data-kpi-active>-</p>
+                            <div class="members-kpi__meter" aria-hidden="true">
+                                <span class="members-kpi__meter-fill" data-kpi-active-meter></span>
+                            </div>
+                            <p class="stat__delta" data-kpi-active-note></p>
+                        </article>
+
+                        <article class="stat stat--accent">
+                            <p class="stat__label" data-kpi-admitted-label>Admitidos no ano</p>
+                            <p class="stat__value" data-kpi-admitted>-</p>
+                            <p class="stat__delta" data-kpi-admitted-note></p>
+                        </article>
+
+                        <article class="stat stat--info">
+                            <p class="stat__label">Tempo médio de cooperativa</p>
+                            <p class="stat__value">
+                                <span data-kpi-tenure>-</span><span class="stat__unit" data-kpi-tenure-unit></span>
+                            </p>
+                            <p class="stat__delta" data-kpi-tenure-note></p>
+                        </article>
+
                         <article class="stat">
-                            <p class="stat__label">Cooperados cadastrados</p>
-                            <p class="stat__value tabular" id="cardCooperativeMembersQtd">-</p>
+                            <p class="stat__label">Pessoas com deficiência</p>
+                            <p class="stat__value" data-kpi-pcd>-</p>
+                            <p class="stat__delta" data-kpi-pcd-note></p>
                         </article>
                     </div>
+
+                    <!-- Composição dos ativos. Uma barra por grupo, todas na mesma
+                         base e na mesma cor: o comprimento compara, o número ao lado
+                         dá o valor exato, e nada depende de distinguir cores. -->
+                    <section class="card members-profile" aria-labelledby="titulo-perfil">
+                        <div class="card__header">
+                            <div>
+                                <h3 class="card__title" id="titulo-perfil">Perfil dos cooperados ativos</h3>
+                                <p class="card__subtitle">
+                                    Quantos há em cada grupo e que parte dos ativos representam.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="card__body members-profile__body">
+                            <div class="members-profile__group">
+                                <h4 class="members-profile__title" id="titulo-perfil-geracao">Geração</h4>
+                                <ul class="meter-list" data-profile-list="generation"
+                                    aria-labelledby="titulo-perfil-geracao">
+                                    <!-- PREENCHIDO VIA JS, da mais velha para a mais nova -->
+                                </ul>
+                            </div>
+
+                            <div class="members-profile__group">
+                                <h4 class="members-profile__title" id="titulo-perfil-raca">Raça/cor</h4>
+                                <ul class="meter-list" data-profile-list="race"
+                                    aria-labelledby="titulo-perfil-raca">
+                                    <!-- PREENCHIDO VIA JS, do maior grupo para o menor -->
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
                 </section>
 
                 <!-- ==============================================================

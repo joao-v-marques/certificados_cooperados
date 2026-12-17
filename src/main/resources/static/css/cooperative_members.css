@@ -1,35 +1,194 @@
 /* ==========================================================================
    cooperative_members.css — estilos exclusivos do cadastro de cooperados.
 
-   Cabeçalho de página, indicador (.stat), card, campos, modal, tabela, badges
-   e estado vazio vêm de components.css. Aqui entra o arranjo da tela
-   (indicador e tabela) e o miolo do modal de cadastro.
+   Cabeçalho de página, indicadores (.stat), card, campos, modal, tabela,
+   badges e estado vazio vêm de components.css. Aqui entram o card de
+   destaque, o perfil dos ativos e o miolo do modal de cadastro.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   Indicador
+   Indicadores
 
-   É um card só, e ele não estica até a borda: em grade de 12 colunas ocupa 4,
-   a mesma largura dos indicadores do painel de controle. Assim as duas telas
-   têm cards do mesmo tamanho.
+   A grade é a .stat-grid de components.css (quatro por linha, duas abaixo de
+   1200px, uma no celular). Aqui só entram o card de destaque e o medidor.
    -------------------------------------------------------------------------- */
 
-.members-summary {
+/* Cooperados ativos é o número que a tela lê primeiro: fundo invertido, o
+   mesmo da sidebar, em vez da faixa lateral dos outros cards. */
+.members-kpi--lead {
+  background-color: var(--color-surface-inverse);
+  border-color: var(--color-surface-inverse);
+}
+
+.members-kpi--lead::before {
+  display: none;
+}
+
+.members-kpi--lead .stat__label,
+.members-kpi--lead .stat__delta {
+  color: var(--color-text-on-inverse-muted);
+}
+
+.members-kpi--lead .stat__value {
+  color: var(--color-text-on-inverse-strong);
+}
+
+.members-kpi--lead .stat__delta strong {
+  color: var(--color-text-on-inverse-strong);
+}
+
+/* Parte ativa dentro do total cadastrado. O trilho é o fio da superfície
+   invertida, e o preenchimento o lima da marca, que é o que tem contraste
+   sobre o teal. */
+.members-kpi__meter {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border-inverse);
+  overflow: hidden;
+}
+
+.members-kpi__meter-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  transition: width var(--duration-base) var(--ease);
+}
+
+/* --------------------------------------------------------------------------
+   Perfil dos ativos
+
+   Duas listas de medidores lado a lado (geração e raça/cor). Cada linha é
+   nome, barra e número; as barras partem da mesma base para o comprimento
+   comparar os grupos, e são todas da mesma cor porque a identidade está no
+   nome escrito, não na cor.
+   -------------------------------------------------------------------------- */
+
+.members-profile {
+  margin-top: var(--gutter);
+}
+
+.members-profile__body {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--gutter);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-48);
 }
 
-.members-summary > .stat {
-  grid-column: span 4;
+.members-profile__title {
+  margin-bottom: var(--space-16);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  color: var(--color-text-strong);
 }
 
-@media (max-width: 1199px) {
-  .members-summary > .stat { grid-column: span 6; }
+.meter-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
+/* Nome com largura fixa para todas as barras começarem no mesmo x; o número
+   fica numa coluna própria à direita, alinhado pelo algarismo. */
+.meter-list__row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.meter-list__name {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text);
+}
+
+/* Trilho num passo mais claro da mesma rampa do preenchimento, para a barra
+   inteira ler como uma medida só. */
+.meter-list__track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-subtle);
+  overflow: hidden;
+}
+
+.meter-list__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+}
+
+.meter-list__figure {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-8);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meter-list__count {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+.meter-list__share {
+  min-width: 3.5em;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+/* Grupo sem informação (cadastro anterior aos campos de perfil): fica por
+   último e em tom apagado, para não competir com as categorias de verdade. */
+.meter-list__row.is-unknown .meter-list__name {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.meter-list__row.is-unknown .meter-list__fill {
+  background-color: var(--color-border-strong);
+}
+
+.meter-list__empty {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1023px) {
+  .members-profile__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-32);
+  }
+}
+
+/* No celular a barra desce para baixo do nome, ocupando a linha inteira: lado
+   a lado ela ficaria curta demais para comparar. */
 @media (max-width: 599px) {
-  .members-summary > .stat { grid-column: span 12; }
+  .meter-list__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-8);
+  }
+
+  .meter-list__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .members-kpi__meter-fill {
+    transition: none;
+  }
 }
 
 /* --------------------------------------------------------------------------
