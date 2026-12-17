@@ -265,6 +265,13 @@ public class CooperativeMemberService {
             throw new IllegalArgumentException("A data de admissão precisa ser posterior à data de nascimento.");
         }
 
+        // Só acontece no update: cooperado finalizado já tem exclusionDate gravada.
+        // O banco também barra (V10), mas lá a recusa viraria um 409 genérico.
+        LocalDate exclusionDate = cooperativeMember.getExclusionDate();
+        if (exclusionDate != null && request.admissionDate().isAfter(exclusionDate)) {
+            throw new IllegalArgumentException("A data de admissão não pode ser posterior à data de exclusão do cooperado.");
+        }
+
         // Atualizando entidade já existente; isActive e exclusionDate não mudam aqui
         cooperativeMember.setName(name);
         cooperativeMember.setEmail(email);
