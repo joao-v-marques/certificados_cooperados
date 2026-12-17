@@ -5,7 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 @Entity
 @Table(name = "cooperative_members")
@@ -27,6 +29,30 @@ public class CooperativeMember {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active", nu  llable = false)
     private boolean isActive = true;
+
+    // A geração sai daqui por getGeneration(); não existe coluna para ela
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
+
+    @Column(name = "admission_date")
+    private LocalDate admissionDate;
+
+    // Preenchida pelo service ao finalizar o cooperado, junto com isActive = false; nunca vem do request
+    @Column(name = "exclusion_date")
+    private LocalDate exclusionDate;
+
+    @Column(name = "is_pcd", nullable = false)
+    private boolean isPcd = false;
+
+    // STRING e não ORDINAL: reordenar o enum não pode trocar a raça de ninguém
+    @Enumerated(EnumType.STRING)
+    @Column(name = "race", length = 20)
+    private Race race;
+
+    // Calculada a cada leitura; vazia enquanto a data de nascimento não for cadastrada
+    public Optional<Generation> getGeneration() {
+        return Generation.of(birthDate);
+    }
 }
