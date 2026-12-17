@@ -12,6 +12,11 @@ public interface CooperativeMemberRepository extends JpaRepository<CooperativeMe
 
     boolean existsByEmailIgnoreCase(String email);
 
+    // Mesmas checagens no update, ignorando o próprio cooperado editado
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Integer id);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Integer id);
+
     @Query("select m from CooperativeMember m where m.isActive = true order by m.name asc")
     List<CooperativeMember> findActiveOrderByName();
 }
