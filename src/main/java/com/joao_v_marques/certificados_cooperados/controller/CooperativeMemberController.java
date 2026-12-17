@@ -92,4 +92,14 @@ public class CooperativeMemberController {
 
         return ResponseEntity.created(location).body(created);
     }
+
+    // PUT de um cooperado, com o mesmo corpo JSON do POST
+    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<CooperativeMemberResponse> update(@PathVariable Integer id,
+                                                            @Valid @RequestBody CooperativeMemberRequest request) {
+
+        CooperativeMemberResponse updated = cooperativeMemberService.update(id, request);
+
+        return ResponseEntity.ok().body(updated);
+    }
 }
