@@ -240,6 +240,42 @@ public class CooperativeMemberService {
         return toResponse(saved);
     }
 
+    // PUT de um cooperado já existente
+    @Transactional
+    public CooperativeMemberResponse update(Integer id, CooperativeMemberRequest request) {
+
+        // Validar se o cooperado editado realmente existe
+        CooperativeMember cooperativeMember = cooperativeMemberRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("O cooperado que tentou editar não existe."));
+
+        String name = request.name().trim();
+
+        String email = StringUtils.hasText(request.email()) ? request.email().trim() : null;
+
+        // O IdNot evita que o próprio cooperado se rejeite quando nome ou email não mudam
+        if (cooperativeMemberRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+            throw new IllegalArgumentException("Já existe um cooperado com esse nome.");
+        }
+        if (email != null && cooperativeMemberRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
+            throw new IllegalArgumentException("Já existe um cooperado com esse email.");
+        }
+
+        // Mesma regra entre campos do create
+        if (!request.admissionDate().isAfter(request.birthDate())) {
+            throw new IllegalArgumentException("A data de admissão precisa ser posterior à data de nascimento.");
+        }
+
+        // Atualizando entidade já existente; isActive e exclusionDate não mudam aqui
+        cooperativeMember.setName(name);
+        cooperativeMember.setEmail(email);
+        cooperativeMember.setBirthDate(request.birthDate());
+        cooperativeMember.setAdmissionDate(request.admissionDate());
+        cooperativeMember.setPcd(Boolean.TRUE.equals(request.isPcd()));
+        cooperativeMember.setRace(request.race());
+
+        return toResponse(cooperativeMember);
+    }
+
     private CooperativeMemberResponse toResponse(CooperativeMember cooperativeMember) {
         Race race = cooperativeMember.getRace();
         Generation generation = cooperativeMember.getGeneration().orElse(null);
