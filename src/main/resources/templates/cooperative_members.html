@@ -339,6 +339,16 @@
                             consulte quem já está no sistema.
                         </p>
                     </div>
+
+                    <div class="page-head__actions">
+                        <button type="button" class="btn btn--primary" data-open-member-modal
+                                aria-haspopup="dialog">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                            Cadastrar cooperado
+                        </button>
+                    </div>
                 </header>
 
                 <!-- ==============================================================
@@ -358,111 +368,7 @@
                 </section>
 
                 <!-- ==============================================================
-                     2. Formulário de cadastro
-                     ============================================================== -->
-
-                <!-- O retorno do cadastro (aceito ou recusado) sai em toast, pelo
-                     js/utils/notyf.js. O erro de cada campo continua no
-                     <p class="field__error"> correspondente. -->
-
-                <!-- O envio é feito pelo JS (fetch em JSON), por isso não há action:
-                     o submit é interceptado. TODO: campo oculto do token CSRF quando
-                     o CSRF for reativado. -->
-                <form class="card" data-member-form>
-
-                    <div class="card__header">
-                        <h2 class="card__title">Novo cooperado</h2>
-                    </div>
-
-                    <div class="card__body members-form">
-
-                        <div class="field members-form__full">
-                            <label class="field__label" for="cooperado-nome">Nome</label>
-                            <input class="input" type="text" id="cooperado-nome" name="name"
-                                   maxlength="255" required autocomplete="off"
-                                   placeholder="Nome completo do cooperado"
-                                   aria-describedby="dica-nome">
-                            <p class="field__hint" id="dica-nome">
-                                Como o nome identifica o cooperado nos lançamentos, não pode
-                                repetir um cadastro existente.
-                            </p>
-                            <p class="field__error is-hidden" id="erro-nome"></p>
-                        </div>
-
-                        <div class="field members-form__half">
-                            <label class="field__label" for="cooperado-email">
-                                E-mail
-                                <span class="field__optional">(opcional)</span>
-                            </label>
-                            <input class="input" type="email" id="cooperado-email" name="email"
-                                   maxlength="255" autocomplete="off"
-                                   placeholder="cooperado@exemplo.com"
-                                   aria-describedby="dica-email">
-                            <p class="field__hint" id="dica-email">
-                                Serve para identificar cooperados de nome parecido. Também não
-                                pode repetir.
-                            </p>
-                            <p class="field__error is-hidden" id="erro-email"></p>
-                        </div>
-
-                        <div class="field members-form__half">
-                            <label class="field__label" for="cooperado-raca">Raça/cor</label>
-                            <select class="select" id="cooperado-raca" name="race" required
-                                    aria-describedby="dica-raca">
-                                <option value="">Selecione</option>
-                                <option value="WHITE">Branca</option>
-                                <option value="BLACK">Preta</option>
-                                <option value="BROWN">Parda</option>
-                                <option value="YELLOW">Amarela</option>
-                                <option value="INDIGENOUS">Indígena</option>
-                                <option value="NOT_DECLARED">Prefere não declarar</option>
-                            </select>
-                            <p class="field__hint" id="dica-raca">
-                                Autodeclarada pelo cooperado, nas categorias do IBGE.
-                            </p>
-                            <p class="field__error is-hidden" id="erro-raca"></p>
-                        </div>
-
-                        <div class="field members-form__half">
-                            <label class="field__label" for="cooperado-nascimento">Data de nascimento</label>
-                            <input class="input" type="date" id="cooperado-nascimento" name="birthDate" required
-                                   aria-describedby="dica-nascimento">
-                            <p class="field__hint" id="dica-nascimento">
-                                Define a geração do cooperado (Baby Boomer, Geração Z...).
-                            </p>
-                            <p class="field__error is-hidden" id="erro-nascimento"></p>
-                        </div>
-
-                        <div class="field members-form__half">
-                            <label class="field__label" for="cooperado-admissao">Data de admissão</label>
-                            <input class="input" type="date" id="cooperado-admissao" name="admissionDate" required
-                                   aria-describedby="dica-admissao">
-                            <p class="field__hint" id="dica-admissao">
-                                Dia em que o cooperado entrou na cooperativa.
-                            </p>
-                            <p class="field__error is-hidden" id="erro-admissao"></p>
-                        </div>
-
-                        <!-- A data de exclusão não tem campo: é gravada sozinha quando o
-                             cooperado é finalizado. -->
-                        <div class="field members-form__half members-form__check">
-                            <label class="check">
-                                <input type="checkbox" id="cooperado-pcd" name="isPcd" value="true">
-                                <span>Pessoa com deficiência (PCD)</span>
-                            </label>
-                            <p class="field__error is-hidden" id="erro-pcd"></p>
-                        </div>
-                    </div>
-
-                    <div class="card__footer members-actions">
-                        <span class="spacer"></span>
-                        <button type="reset" class="btn btn--secondary">Limpar campos</button>
-                        <button type="submit" class="btn btn--primary">Cadastrar cooperado</button>
-                    </div>
-                </form>
-
-                <!-- ==============================================================
-                     3. Tabela de cooperados e estado vazio
+                     2. Tabela de cooperados e estado vazio
                      ============================================================== -->
                 <section class="card" aria-labelledby="titulo-tabela">
                     <div class="card__header">
@@ -501,8 +407,8 @@
                         </div>
                         <p class="empty__title">Nenhum cooperado cadastrado ainda</p>
                         <p class="empty__text">
-                            Use o formulário acima para cadastrar o primeiro. Depois disso ele
-                            já pode receber lançamento de curso.
+                            Use o botão Cadastrar cooperado, no alto da página, para cadastrar
+                            o primeiro. Depois disso ele já pode receber lançamento de curso.
                         </p>
                     </div>
 
@@ -517,6 +423,177 @@
         </main>
     </div>
 </div>
+
+<!-- ==================================================================
+     Modal de cadastro do cooperado
+
+     Aberto pelo botão "Cadastrar cooperado" do cabeçalho. Fechar sem
+     cadastrar (Cancelar, X ou Esc) mantém o que foi digitado: o formulário
+     só é limpo depois que o cadastro é aceito.
+
+     O envio é feito pelo JS (fetch em JSON), por isso não há action: o submit
+     é interceptado. TODO: campo oculto do token CSRF quando o CSRF for
+     reativado.
+     ================================================================== -->
+<dialog class="modal member-modal" data-member-modal aria-labelledby="titulo-modal-cooperado"
+        aria-describedby="subtitulo-modal-cooperado">
+
+    <form class="member-form" data-member-form novalidate>
+        <header class="modal__head">
+            <div>
+                <h2 class="modal__title" id="titulo-modal-cooperado">Cadastrar cooperado</h2>
+                <p class="modal__subtitle" id="subtitulo-modal-cooperado">
+                    Depois de cadastrado, ele já pode receber lançamento de curso.
+                </p>
+            </div>
+
+            <button type="button" class="btn-icon modal__close" data-modal-close>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <span class="visually-hidden">Fechar</span>
+            </button>
+        </header>
+
+        <div class="modal__body">
+
+            <!-- Identificação: o que distingue um cooperado do outro nos lançamentos. -->
+            <section class="member-form__group" aria-labelledby="grupo-identificacao">
+                <h3 class="member-form__group-title" id="grupo-identificacao">Identificação</h3>
+
+                <div class="form-grid">
+                    <div class="field form-grid__full">
+                        <label class="field__label" for="cooperado-nome">Nome</label>
+                        <input class="input" type="text" id="cooperado-nome" name="name"
+                               maxlength="255" required autocomplete="off"
+                               placeholder="Nome completo do cooperado"
+                               aria-describedby="dica-nome erro-nome">
+                        <p class="field__hint" id="dica-nome">
+                            Não pode repetir o nome de um cooperado já cadastrado.
+                        </p>
+                        <p class="field__error is-hidden" id="erro-nome"></p>
+                    </div>
+
+                    <div class="field form-grid__full">
+                        <label class="field__label" for="cooperado-email">
+                            E-mail
+                            <span class="field__optional">(opcional)</span>
+                        </label>
+                        <input class="input" type="email" id="cooperado-email" name="email"
+                               maxlength="255" autocomplete="off" inputmode="email"
+                               placeholder="cooperado@exemplo.com"
+                               aria-describedby="dica-email erro-email">
+                        <p class="field__hint" id="dica-email">
+                            Ajuda a diferenciar cooperados de nome parecido. Também não pode repetir.
+                        </p>
+                        <p class="field__error is-hidden" id="erro-email"></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Perfil: alimenta os recortes de geração, raça/cor e PCD. -->
+            <section class="member-form__group" aria-labelledby="grupo-perfil">
+                <h3 class="member-form__group-title" id="grupo-perfil">Perfil</h3>
+
+                <div class="form-grid">
+                    <!-- A dica das datas é reescrita pelo JS enquanto se digita:
+                         idade e geração no nascimento, tempo de casa na admissão.
+                         É o jeito de conferir a data antes de enviar. -->
+                    <div class="field form-grid__half">
+                        <label class="field__label" for="cooperado-nascimento">Data de nascimento</label>
+                        <input class="input tabular" type="date" id="cooperado-nascimento" name="birthDate"
+                               required data-date-readout="birth"
+                               aria-describedby="dica-nascimento erro-nascimento">
+                        <p class="field__hint member-form__readout" id="dica-nascimento" aria-live="polite"
+                           data-readout-for="cooperado-nascimento">
+                            Define a geração do cooperado.
+                        </p>
+                        <p class="field__error is-hidden" id="erro-nascimento"></p>
+                    </div>
+
+                    <div class="field form-grid__half">
+                        <label class="field__label" for="cooperado-admissao">Data de admissão</label>
+                        <input class="input tabular" type="date" id="cooperado-admissao" name="admissionDate"
+                               required data-date-readout="admission"
+                               aria-describedby="dica-admissao erro-admissao">
+                        <p class="field__hint member-form__readout" id="dica-admissao" aria-live="polite"
+                           data-readout-for="cooperado-admissao">
+                            Dia em que entrou na cooperativa.
+                        </p>
+                        <p class="field__error is-hidden" id="erro-admissao"></p>
+                    </div>
+
+                    <!-- Rádios, e não select: são seis opções curtas, e vê-las
+                         todas de uma vez é um clique a menos. O value é o nome da
+                         constante do enum Race. -->
+                    <fieldset class="fieldset form-grid__full" id="cooperado-raca"
+                              aria-describedby="dica-raca erro-raca">
+                        <legend class="fieldset__legend">Raça/cor</legend>
+                        <div class="fieldset__body">
+                            <div class="race-picker">
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="WHITE" required>
+                                    <span>Branca</span>
+                                </label>
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="BLACK">
+                                    <span>Preta</span>
+                                </label>
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="BROWN">
+                                    <span>Parda</span>
+                                </label>
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="YELLOW">
+                                    <span>Amarela</span>
+                                </label>
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="INDIGENOUS">
+                                    <span>Indígena</span>
+                                </label>
+                                <label class="race-picker__option">
+                                    <input type="radio" name="race" value="NOT_DECLARED">
+                                    <span>Prefere não declarar</span>
+                                </label>
+                            </div>
+                            <p class="field__hint" id="dica-raca">
+                                Como o próprio cooperado se declara, nas categorias do IBGE.
+                            </p>
+                            <p class="field__error is-hidden" id="erro-raca"></p>
+                        </div>
+                    </fieldset>
+
+                    <!-- A data de exclusão não tem campo: é gravada sozinha quando o
+                         cooperado é finalizado. -->
+                    <div class="form-grid__full">
+                        <label class="pcd-toggle" for="cooperado-pcd">
+                            <span class="check pcd-toggle__check">
+                                <input type="checkbox" id="cooperado-pcd" name="isPcd" value="true"
+                                       aria-describedby="dica-pcd erro-pcd">
+                            </span>
+                            <span class="pcd-toggle__text">
+                                <span class="pcd-toggle__title">Pessoa com deficiência (PCD)</span>
+                                <span class="field__hint" id="dica-pcd">
+                                    Marque se o cooperado se declara pessoa com deficiência.
+                                </span>
+                            </span>
+                        </label>
+                        <p class="field__error is-hidden" id="erro-pcd"></p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="modal__footer">
+            <!-- A recusa que não é de campo aparece aqui, e não no toast: o
+                 <dialog> aberto fica na top layer e cobre o canto do Notyf. -->
+            <p class="field__error modal__error is-hidden" data-form-error role="alert"></p>
+
+            <button type="button" class="btn btn--secondary" data-modal-close>Cancelar</button>
+            <button type="submit" class="btn btn--primary" data-form-submit>Cadastrar cooperado</button>
+        </div>
+    </form>
+</dialog>
 
 <!-- Shell (sidebar, dropdown e usuário logado), comum a todas as telas. -->
 <script type="module" th:src="@{/js/pages/shell.js}"></script>

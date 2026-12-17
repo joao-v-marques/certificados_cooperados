@@ -1,9 +1,9 @@
 /* ==========================================================================
    cooperative_members.css — estilos exclusivos do cadastro de cooperados.
 
-   Cabeçalho de página, indicador (.stat), card, campos, tabela, badges e
-   estado vazio vêm de components.css. Aqui só entra o arranjo dos três
-   blocos da tela: indicador, formulário e tabela.
+   Cabeçalho de página, indicador (.stat), card, campos, modal, tabela, badges
+   e estado vazio vêm de components.css. Aqui entra o arranjo da tela
+   (indicador e tabela) e o miolo do modal de cadastro.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -33,42 +33,6 @@
 }
 
 /* --------------------------------------------------------------------------
-   Formulário
-
-   Duas colunas: o nome ocupa a linha inteira e os demais campos dividem as
-   linhas de baixo, dois a dois.
-   -------------------------------------------------------------------------- */
-
-.members-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-24);
-  align-items: start;
-}
-
-.members-form__full {
-  grid-column: 1 / -1;
-}
-
-.members-form__half {
-  grid-column: span 1;
-}
-
-/* O checkbox não tem rótulo acima nem dica abaixo: centrado na linha, ele
-   fica na altura do campo de data ao lado. */
-.members-form__check {
-  align-self: center;
-}
-
-/* --------------------------------------------------------------------------
-   Ações do formulário
-   -------------------------------------------------------------------------- */
-
-.members-actions {
-  flex-wrap: wrap;
-}
-
-/* --------------------------------------------------------------------------
    Tabela
 
    São cinco colunas curtas: a largura mínima de 960px de .table faria a
@@ -80,30 +44,220 @@
 }
 
 /* --------------------------------------------------------------------------
+   Modal de cadastro
+
+   Mais estreito que o .modal padrão (880px): são campos de texto curtos, e
+   uma linha longa demais afasta o rótulo do que se digita.
+   -------------------------------------------------------------------------- */
+
+.member-modal {
+  width: min(640px, calc(100vw - var(--space-32)));
+}
+
+/* O form é o filho direto do <dialog>: ele precisa repetir a coluna flex do
+   .modal[open] para que só o .modal__body role, com cabeçalho e rodapé fixos. */
+.member-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Os dois grupos (identificação e perfil) separados por um fio: é ele que diz
+   onde termina um assunto e começa o outro, sem precisar de card dentro de card. */
+.member-form__group + .member-form__group {
+  padding-top: var(--space-32);
+  border-top: 1px solid var(--color-border);
+}
+
+.member-form__group-title {
+  margin-bottom: var(--space-16);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+/* Dica da data virando leitura: quando a data é válida, o texto troca para a
+   idade/geração ou o tempo de casa e ganha o marcador do selo (o mesmo
+   quadradinho do painel de apoio do lançamento de curso). */
+.member-form__readout.is-filled {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary-text);
+}
+
+.member-form__readout.is-filled::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background-color: var(--color-accent);
+}
+
+/* --------------------------------------------------------------------------
+   Raça/cor
+
+   Rádios nativos com cara de botão: o <input> continua no lugar, invisível,
+   para que Tab, setas e leitor de tela funcionem como em qualquer grupo de
+   rádio. Quem desenha o estado é o <label>, via :has().
+   -------------------------------------------------------------------------- */
+
+.race-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.race-picker__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-field-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.race-picker__option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.race-picker__option:hover {
+  border-color: var(--color-text-muted);
+}
+
+.race-picker__option:has(input:checked) {
+  border-color: var(--color-primary-surface);
+  background-color: var(--color-primary-surface);
+  color: var(--color-text-on-brand);
+}
+
+.race-picker__option:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Recusa no grupo: todas as opções ganham a borda de erro, como um campo só. */
+.fieldset[aria-invalid="true"] .race-picker__option {
+  border-color: var(--color-danger);
+}
+
+/* --------------------------------------------------------------------------
+   PCD
+
+   Linha inteira clicável, com borda, em vez de um checkbox solto: a pergunta
+   é tão importante quanto as outras do perfil e não pode passar batida.
+   -------------------------------------------------------------------------- */
+
+.pcd-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+
+.pcd-toggle:hover {
+  border-color: var(--color-text-muted);
+}
+
+.pcd-toggle:has(input:checked) {
+  border-color: var(--color-primary-surface);
+  background-color: var(--color-hover-layer);
+}
+
+/* O checkbox recebe o anel; a linha mostra só a borda de foco, para não
+   desenhar dois contornos em volta do mesmo controle. */
+.pcd-toggle:has(input:focus-visible) {
+  border-color: var(--color-primary);
+}
+
+.pcd-toggle__check {
+  flex: none;
+}
+
+.pcd-toggle__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pcd-toggle__title {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+/* --------------------------------------------------------------------------
    Responsivo
    -------------------------------------------------------------------------- */
 
 @media (max-width: 767px) {
-  .members-form {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-16);
+  /* O botão de cadastrar é a ação da tela: no celular ocupa a linha toda. */
+  .page-head__actions .btn {
+    width: 100%;
   }
 
-  .members-form__half {
-    grid-column: 1 / -1;
+  /* A largura de .member-modal viria depois da regra de tela cheia do .modal
+     no celular e a anularia: aqui ela volta a ser a tela toda. */
+  .member-modal {
+    width: 100vw;
   }
 
-  /* Empilhado, a ação primária fica por último e ocupa a linha toda. */
-  .members-actions {
+  .member-form .modal__body {
+    gap: var(--space-24);
+  }
+
+  .member-form__group + .member-form__group {
+    padding-top: var(--space-24);
+  }
+
+  .race-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Empilhado, a ação primária fica embaixo e ocupa a linha toda. */
+  .member-form .modal__footer {
     flex-direction: column-reverse;
     align-items: stretch;
   }
 
-  .members-actions .spacer {
-    display: none;
+  .member-form .modal__footer .btn {
+    width: 100%;
   }
 
-  .members-actions .btn {
-    width: 100%;
+  .member-form .modal__error {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .race-picker__option,
+  .pcd-toggle {
+    transition: none;
   }
 }
