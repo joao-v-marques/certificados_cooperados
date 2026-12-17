@@ -404,6 +404,54 @@
                             </p>
                             <p class="field__error is-hidden" id="erro-email"></p>
                         </div>
+
+                        <div class="field members-form__half">
+                            <label class="field__label" for="cooperado-raca">Raça/cor</label>
+                            <select class="select" id="cooperado-raca" name="race" required
+                                    aria-describedby="dica-raca">
+                                <option value="">Selecione</option>
+                                <option value="WHITE">Branca</option>
+                                <option value="BLACK">Preta</option>
+                                <option value="BROWN">Parda</option>
+                                <option value="YELLOW">Amarela</option>
+                                <option value="INDIGENOUS">Indígena</option>
+                                <option value="NOT_DECLARED">Prefere não declarar</option>
+                            </select>
+                            <p class="field__hint" id="dica-raca">
+                                Autodeclarada pelo cooperado, nas categorias do IBGE.
+                            </p>
+                            <p class="field__error is-hidden" id="erro-raca"></p>
+                        </div>
+
+                        <div class="field members-form__half">
+                            <label class="field__label" for="cooperado-nascimento">Data de nascimento</label>
+                            <input class="input" type="date" id="cooperado-nascimento" name="birthDate" required
+                                   aria-describedby="dica-nascimento">
+                            <p class="field__hint" id="dica-nascimento">
+                                Define a geração do cooperado (Baby Boomer, Geração Z...).
+                            </p>
+                            <p class="field__error is-hidden" id="erro-nascimento"></p>
+                        </div>
+
+                        <div class="field members-form__half">
+                            <label class="field__label" for="cooperado-admissao">Data de admissão</label>
+                            <input class="input" type="date" id="cooperado-admissao" name="admissionDate" required
+                                   aria-describedby="dica-admissao">
+                            <p class="field__hint" id="dica-admissao">
+                                Dia em que o cooperado entrou na cooperativa.
+                            </p>
+                            <p class="field__error is-hidden" id="erro-admissao"></p>
+                        </div>
+
+                        <!-- A data de exclusão não tem campo: é gravada sozinha quando o
+                             cooperado é finalizado. -->
+                        <div class="field members-form__half members-form__check">
+                            <label class="check">
+                                <input type="checkbox" id="cooperado-pcd" name="isPcd" value="true">
+                                <span>Pessoa com deficiência (PCD)</span>
+                            </label>
+                            <p class="field__error is-hidden" id="erro-pcd"></p>
+                        </div>
                     </div>
 
                     <div class="card__footer members-actions">
@@ -424,12 +472,14 @@
                     <div class="table-wrap">
                         <table class="table table--cards members-table">
                             <caption class="visually-hidden">
-                                Todos os cooperados cadastrados no sistema, com a data de
-                                cadastro e a situação de cada um.
+                                Todos os cooperados cadastrados no sistema, com a admissão,
+                                a geração, a data de cadastro e a situação de cada um.
                             </caption>
                             <thead>
                                 <tr>
                                     <th scope="col">Cooperado</th>
+                                    <th scope="col">Admissão</th>
+                                    <th scope="col">Geração</th>
                                     <th scope="col">Cadastrado em</th>
                                     <th scope="col">Situação</th>
                                 </tr>

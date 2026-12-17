@@ -5,8 +5,8 @@
  *   [data-member-form]  formulário de cadastro, submit interceptado
  *   [data-empty-state]  bloco de "nenhum cooperado cadastrado"
  *
- * Por id: tbodyCooperativeMembers, cardCooperativeMembersQtd,
- * cooperado-nome/erro-nome e cooperado-email/erro-email.
+ * Por id: tbodyCooperativeMembers, cardCooperativeMembersQtd e os pares
+ * campo/erro listados em FIELDS (nome, email, raça, nascimento, admissão, PCD).
  *
  * O retorno de sucesso e de erro sai em toast (ver utils/notyf.js); o que é
  * específico de um campo continua no <p class="field__error"> dele.
@@ -20,6 +20,10 @@ const API_URL = "/certificados-cooperados/api/v1/cooperative-members";
 const FIELDS = {
     name: {inputId: "cooperado-nome", errorId: "erro-nome"},
     email: {inputId: "cooperado-email", errorId: "erro-email"},
+    race: {inputId: "cooperado-raca", errorId: "erro-raca"},
+    birthDate: {inputId: "cooperado-nascimento", errorId: "erro-nascimento"},
+    admissionDate: {inputId: "cooperado-admissao", errorId: "erro-admissao"},
+    isPcd: {inputId: "cooperado-pcd", errorId: "erro-pcd"},
 };
 
 /* =========================================================================
@@ -31,6 +35,14 @@ const FIELDS = {
 function escapeHtml(value) {
     const characters = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
     return String(value ?? "").replace(/[&<>"']/g, character => characters[character]);
+}
+
+// A API devolve LocalDate como "aaaa-mm-dd"; na tela sai "dd/mm/aaaa".
+// Cadastro antigo sem a data mostra um traço.
+function formatDate(isoDate) {
+    if (!isoDate) return "-";
+    const [year, month, day] = isoDate.split("-");
+    return `${day}/${month}/${year}`;
 }
 
 function clearFieldErrors() {
@@ -115,6 +127,8 @@ async function populateCooperativeMembersTable() {
                     <span class="table__primary">${escapeHtml(cooperativeMember.name)}</span>
                     <span class="table__secondary">${escapeHtml(cooperativeMember.email)}</span>
                 </td>
+                <td data-label="Admissão" class="tabular">${escapeHtml(formatDate(cooperativeMember.admissionDate))}</td>
+                <td data-label="Geração">${escapeHtml(cooperativeMember.generationLabel ?? "-")}</td>
                 <td data-label="Cadastrado em" class="tabular">${escapeHtml(cooperativeMember.createdAt)}</td>
                 <td data-label="Situação">
                     <span class="badge ${badgeClass}">${badgeLabel}</span>
@@ -146,11 +160,21 @@ async function populateCooperativeMembersTable() {
    Cadastro (POST)
    ========================================================================= */
 
+// Campo vazio vai como null, e não "": assim a recusa sai pelo @NotNull do
+// request, com mensagem no campo, em vez de falhar na leitura do JSON.
+function valueOrNull(inputId) {
+    return document.getElementById(inputId).value.trim() || null;
+}
+
 function readForm() {
     return {
         name: document.getElementById("cooperado-nome").value.trim(),
         // Campo opcional: em branco o backend grava null
         email: document.getElementById("cooperado-email").value.trim(),
+        race: valueOrNull("cooperado-raca"),
+        birthDate: valueOrNull("cooperado-nascimento"),
+        admissionDate: valueOrNull("cooperado-admissao"),
+        isPcd: document.getElementById("cooperado-pcd").checked,
     };
 }
 

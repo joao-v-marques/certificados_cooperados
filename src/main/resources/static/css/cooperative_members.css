@@ -35,8 +35,8 @@
 /* --------------------------------------------------------------------------
    Formulário
 
-   Duas colunas: o nome ocupa a linha inteira, e-mail e situação dividem a
-   linha de baixo.
+   Duas colunas: o nome ocupa a linha inteira e os demais campos dividem as
+   linhas de baixo, dois a dois.
    -------------------------------------------------------------------------- */
 
 .members-form {
@@ -54,6 +54,12 @@
   grid-column: span 1;
 }
 
+/* O checkbox não tem rótulo acima nem dica abaixo: centrado na linha, ele
+   fica na altura do campo de data ao lado. */
+.members-form__check {
+  align-self: center;
+}
+
 /* --------------------------------------------------------------------------
    Ações do formulário
    -------------------------------------------------------------------------- */
@@ -65,12 +71,12 @@
 /* --------------------------------------------------------------------------
    Tabela
 
-   São três colunas curtas: a largura mínima de 960px de .table faria a
+   São cinco colunas curtas: a largura mínima de 960px de .table faria a
    tabela pedir scroll horizontal sem necessidade.
    -------------------------------------------------------------------------- */
 
 .members-table {
-  min-width: 560px;
+  min-width: 720px;
 }
 
 /* --------------------------------------------------------------------------
