@@ -29,7 +29,7 @@ public class CooperativeMember {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
-    @Column(name = "is_active", nu  llable = false)
+    @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
     // A geração sai daqui por getGeneration(); não existe coluna para ela
