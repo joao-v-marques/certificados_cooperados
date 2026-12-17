@@ -7,6 +7,8 @@ import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberYearDetai
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberYearSummaryResponse;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMembersYearReportResponse;
 import com.joao_v_marques.certificados_cooperados.entity.CooperativeMember;
+import com.joao_v_marques.certificados_cooperados.entity.Generation;
+import com.joao_v_marques.certificados_cooperados.entity.Race;
 import com.joao_v_marques.certificados_cooperados.repository.CooperativeMemberRepository;
 import com.joao_v_marques.certificados_cooperados.repository.CourseRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -216,10 +218,21 @@ public class CooperativeMemberService {
             throw new IllegalArgumentException("Já existe um cooperado com esse email.");
         }
 
+        // Regra entre dois campos, por isso não cabe numa anotação do request.
+        // O banco tem a mesma checagem (V10), mas lá a recusa viraria um 409 genérico.
+        if (!request.admissionDate().isAfter(request.birthDate())) {
+            throw new IllegalArgumentException("A data de admissão precisa ser posterior à data de nascimento.");
+        }
+
         // Montar a entidade, um dto nunca vira entidade sozinho
         CooperativeMember cooperativeMember = new CooperativeMember();
         cooperativeMember.setName(name);
         cooperativeMember.setEmail(email);
+        cooperativeMember.setBirthDate(request.birthDate());
+        cooperativeMember.setAdmissionDate(request.admissionDate());
+        cooperativeMember.setPcd(Boolean.TRUE.equals(request.isPcd()));
+        cooperativeMember.setRace(request.race());
+        // exclusionDate fica nula: cooperado nasce ativo e só ganha a data ao ser finalizado
 
         CooperativeMember saved = cooperativeMemberRepository.save(cooperativeMember);
 
@@ -228,12 +241,23 @@ public class CooperativeMemberService {
     }
 
     private CooperativeMemberResponse toResponse(CooperativeMember cooperativeMember) {
+        Race race = cooperativeMember.getRace();
+        Generation generation = cooperativeMember.getGeneration().orElse(null);
+
         return new CooperativeMemberResponse(
                 cooperativeMember.getId(),
                 cooperativeMember.getName(),
                 cooperativeMember.getEmail(),
                 cooperativeMember.getCreatedAt(),
-                cooperativeMember.isActive()
+                cooperativeMember.isActive(),
+                cooperativeMember.getBirthDate(),
+                cooperativeMember.getAdmissionDate(),
+                cooperativeMember.getExclusionDate(),
+                cooperativeMember.isPcd(),
+                race,
+                race != null ? race.getLabel() : null,
+                generation,
+                generation != null ? generation.getLabel() : null
         );
     }
 }
