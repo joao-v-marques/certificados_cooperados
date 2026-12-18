@@ -194,12 +194,33 @@
 /* --------------------------------------------------------------------------
    Tabela
 
-   São cinco colunas curtas: a largura mínima de 960px de .table faria a
+   São seis colunas curtas: a largura mínima de 960px de .table faria a
    tabela pedir scroll horizontal sem necessidade.
    -------------------------------------------------------------------------- */
 
 .members-table {
-  min-width: 720px;
+  min-width: 840px;
+}
+
+/* O título da coluna acompanha o botão, que fica encostado à direita. */
+.members-table__actions-head {
+  text-align: right;
+}
+
+/* Botão com texto, e não só ícone: é a única ação da linha, e "Editar"
+   escrito dispensa adivinhar o que o lápis faz. Mais baixo que o botão
+   padrão para caber na linha da tabela sem esticá-la. */
+.members-table__edit {
+  height: 32px;
+}
+
+/* No celular, em cartão, o botão ocupa a largura do rodapé do cartão: alvo
+   de toque maior e alinhado com o resto do conteúdo. */
+@media (max-width: 767px) {
+  .members-table__edit {
+    width: 100%;
+    height: var(--control-height);
+  }
 }
 
 /* --------------------------------------------------------------------------

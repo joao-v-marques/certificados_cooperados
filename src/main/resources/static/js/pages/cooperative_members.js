@@ -1,12 +1,15 @@
 /**
- * Página de cooperados: lista os cadastrados e cadastra novos por um modal.
+ * Página de cooperados: lista os cadastrados e cadastra ou edita por um modal.
  *
  * Contrato com o HTML (data-*):
  *   [data-open-member-modal]  botão do cabeçalho que abre o modal de cadastro
- *   [data-member-modal]       <dialog> do cadastro
+ *   [data-member-modal]       <dialog> do cadastro e da edição
  *   [data-member-form]        formulário dentro do modal, submit interceptado
+ *   [data-modal-title], [data-modal-subtitle]
+ *                             textos do modal, reescritos a cada abertura
  *   [data-form-error]         recusa que não é de campo, no rodapé do modal
- *   [data-form-submit]        botão de cadastrar
+ *   [data-form-submit]        botão de cadastrar / salvar
+ *   [data-edit-member="<id>"] botão "Editar" de cada linha da tabela
  *   [data-modal-close]        qualquer botão que fecha o modal em que está
  *   [data-date-readout]       campo de data com leitura ao vivo ("birth" ou
  *                             "admission"), escrita em [data-readout-for]
@@ -25,6 +28,14 @@
 import {dismissNotifications, notifyError, notifySuccess} from "../utils/notyf.js";
 
 const API_URL = "/certificados-cooperados/api/v1/cooperative-members";
+
+// Cooperados da última carga, por id: o "Editar" da linha abre com os dados
+// que a tabela está mostrando, sem outra ida à API.
+const membersById = new Map();
+
+// O que estava digitado no cadastro quando uma edição foi aberta por cima.
+// Volta para o formulário na próxima abertura do cadastro.
+let createDraft = null;
 
 // Liga o campo que o backend devolve em `fields` aos elementos da tela.
 const FIELDS = {
@@ -170,6 +181,12 @@ function generationOf(birthIso) {
 // Acima disso a idade quase certamente é erro de digitação no ano.
 const MAX_PLAUSIBLE_AGE = 110;
 
+// Data em que o cooperado saiu, quando a edição é de um inativo: o tempo de
+// cooperativa é contado até ela, e não até hoje.
+function exclusionDate() {
+    return document.querySelector("[data-member-form]")?.dataset.exclusionDate || null;
+}
+
 // Devolve o texto da leitura, ou null para manter a dica original. Data no
 // futuro não ganha leitura: a recusa dela sai no envio, com mensagem no campo.
 function readoutText(kind, value) {
@@ -182,8 +199,12 @@ function readoutText(kind, value) {
         return `${pluralYears(age)}, ${generationOf(value)}`;
     }
 
-    const years = fullYearsBetween(value, today);
-    return years < 1 ? "Menos de 1 ano de cooperativa" : `${pluralYears(years)} de cooperativa`;
+    const end = exclusionDate() ?? today;
+    if (value > end) return null;
+
+    const years = fullYearsBetween(value, end);
+    const suffix = end === today ? "de cooperativa" : "de cooperativa até a exclusão";
+    return years < 1 ? `Menos de 1 ano ${suffix}` : `${pluralYears(years)} ${suffix}`;
 }
 
 function updateReadout(input) {
@@ -387,6 +408,11 @@ function renderIndicators(members) {
    Listagem
    ========================================================================= */
 
+const EDIT_ICON = `
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M9.5 3 13 6.5 5.5 14H2v-3.5L9.5 3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </svg>`;
+
 // Preenche a tabela e, com a mesma lista, os indicadores do topo
 async function populateCooperativeMembersTable() {
     const tbodyCooperativeMembers = document.getElementById("tbodyCooperativeMembers");
@@ -415,7 +441,11 @@ async function populateCooperativeMembersTable() {
         // A API devolve um array puro; a guarda evita quebrar caso isso mude.
         const cooperativeMembers = Array.isArray(responseJSON) ? responseJSON : [];
 
+        membersById.clear();
+
         cooperativeMembers.forEach(cooperativeMember => {
+            membersById.set(String(cooperativeMember.id), cooperativeMember);
+
             const isActive = cooperativeMember.isActive;
 
             const badgeClass = isActive ? "badge--success" : "badge--negative";
@@ -434,6 +464,13 @@ async function populateCooperativeMembersTable() {
                 <td data-label="Cadastrado em" class="tabular">${escapeHtml(cooperativeMember.createdAt)}</td>
                 <td data-label="Situação">
                     <span class="badge ${badgeClass}">${badgeLabel}</span>
+                </td>
+                <td class="table__actions">
+                    <button type="button" class="btn btn--secondary members-table__edit"
+                            data-edit-member="${cooperativeMember.id}" aria-haspopup="dialog">
+                        ${EDIT_ICON}
+                        Editar<span class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
+                    </button>
                 </td>
             `;
 
@@ -458,7 +495,10 @@ async function populateCooperativeMembersTable() {
 }
 
 /* =========================================================================
-   Cadastro (POST)
+   Cadastro e edição (POST / PUT)
+
+   Os dois mandam o mesmo corpo JSON; o que muda é o id guardado no
+   formulário (vazio no cadastro) e, com ele, o método e a URL.
    ========================================================================= */
 
 // Campo vazio vai como null, e não "": assim uma recusa do backend sai pelo
@@ -500,14 +540,17 @@ function validateLocally(payload) {
     else if (payload.admissionDate > today) errors.admissionDate = "A data de admissão não pode estar no futuro";
     else if (payload.birthDate && !errors.birthDate && payload.admissionDate <= payload.birthDate) {
         errors.admissionDate = "A data de admissão precisa ser posterior à data de nascimento.";
+    } else if (exclusionDate() && payload.admissionDate > exclusionDate()) {
+        // Só na edição de um inativo: mesma regra e mensagem do update.
+        errors.admissionDate = "A data de admissão não pode ser posterior à data de exclusão do cooperado.";
     }
 
     return errors;
 }
 
-async function postCooperativeMember(payload) {
-    return fetch(API_URL, {
-        method: "POST",
+async function saveCooperativeMember(id, payload) {
+    return fetch(id ? `${API_URL}/${id}` : API_URL, {
+        method: id ? "PUT" : "POST",
         credentials: "same-origin",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify(payload),
@@ -523,6 +566,7 @@ async function handleSubmit(event) {
     const modal = form.closest("dialog");
     const submitButton = form.querySelector("[data-form-submit]");
     const errorElement = form.querySelector("[data-form-error]");
+    const id = form.dataset.id;
 
     clearFieldErrors();
     clearModalError(errorElement);
@@ -539,9 +583,9 @@ async function handleSubmit(event) {
     submitButton.classList.add("is-loading");
 
     try {
-        const response = await postCooperativeMember(payload);
+        const response = await saveCooperativeMember(id, payload);
 
-        // Sessão expirada no meio do cadastro: o entryPoint responde 401 e a
+        // Sessão expirada no meio do envio: o entryPoint responde 401 e a
         // página de login mostra o aviso.
         if (response.status === 401) {
             window.location.href = "login";
@@ -552,9 +596,13 @@ async function handleSubmit(event) {
 
         // O corpo da recusa é sempre {message, fields}: `fields` vem preenchido
         // na validação das anotações e vazio na regra de negócio (nome ou
-        // e-mail repetido, admissão antes do nascimento).
+        // e-mail repetido, admissão antes do nascimento ou depois da exclusão,
+        // cooperado que não existe mais).
         if (!response.ok) {
-            showModalError(errorElement, body?.message || "Não foi possível cadastrar o cooperado. Tente de novo.");
+            const fallback = id
+                ? "Não foi possível salvar as alterações. Tente de novo."
+                : "Não foi possível cadastrar o cooperado. Tente de novo.";
+            showModalError(errorElement, body?.message || fallback);
             focusField(showFieldErrors(body?.fields ?? {}));
             return;
         }
@@ -565,11 +613,19 @@ async function handleSubmit(event) {
         form.reset();
         modal.close();
         dismissNotifications();
-        notifySuccess(`${body?.name ?? "O cooperado"} foi cadastrado e já pode receber lançamento de curso.`);
 
-        // A lista só é recarregada depois do 201, para não mostrar um cooperado
-        // que o backend recusou.
+        const savedName = body?.name ?? payload.name;
+        notifySuccess(id
+            ? `${savedName} foi atualizado.`
+            : `${savedName} foi cadastrado e já pode receber lançamento de curso.`);
+
+        // A lista só é recarregada depois da resposta de sucesso, para não
+        // mostrar um dado que o backend recusou.
         await populateCooperativeMembersTable();
+
+        // A tabela foi redesenhada e o botão que abriu a edição não existe
+        // mais: o foco volta para o "Editar" da mesma linha, já novo.
+        if (id) document.querySelector(`[data-edit-member="${id}"]`)?.focus();
     } catch (error) {
         showModalError(errorElement, "Não foi possível conectar ao servidor. Tente de novo.");
         console.error(error);
@@ -587,22 +643,71 @@ async function handleSubmit(event) {
    para o botão que abriu.
    ========================================================================= */
 
-function openMemberModal() {
+// Preenche o formulário com um objeto no formato do corpo da API, que é o
+// mesmo de readForm(): serve ao cooperado da edição e ao rascunho guardado.
+function fillForm(data) {
+    document.getElementById("cooperado-nome").value = data.name ?? "";
+    document.getElementById("cooperado-email").value = data.email ?? "";
+    document.getElementById("cooperado-nascimento").value = data.birthDate ?? "";
+    document.getElementById("cooperado-admissao").value = data.admissionDate ?? "";
+    document.getElementById("cooperado-pcd").checked = Boolean(data.isPcd);
+
+    document.querySelectorAll('#cooperado-raca input[name="race"]').forEach(radio => {
+        radio.checked = radio.value === data.race;
+    });
+}
+
+const CREATE_SUBTITLE = "Depois de cadastrado, ele já pode receber lançamento de curso.";
+const EDIT_SUBTITLE = "As alterações valem a partir de agora. A situação do cooperado não muda por aqui.";
+const LEGACY_SUBTITLE = "Este cadastro é anterior aos campos de perfil: preencha nascimento, admissão e raça/cor para salvar.";
+
+// Sem `member` abre o cadastro; com ele, a edição desse cooperado.
+function openMemberModal(member = null) {
     const modal = document.querySelector("[data-member-modal]");
     const form = modal.querySelector("[data-member-form]");
+    const wasEditing = Boolean(form.dataset.id);
 
-    // A recusa do envio anterior não vale para o que vier agora; os erros de
-    // campo ficam, porque descrevem o rascunho que continua preenchido.
+    if (member) {
+        // Abrir uma edição por cima de um cadastro em andamento guarda o que
+        // já foi digitado, para não perder o rascunho.
+        if (!wasEditing) createDraft = readForm();
+
+        form.reset();
+        fillForm(member);
+    } else if (wasEditing) {
+        form.reset();
+        if (createDraft) fillForm(createDraft);
+        createDraft = null;
+    }
+
+    // Os erros de campo só continuam quando é o mesmo rascunho de cadastro
+    // reaberto; a recusa do rodapé nunca vale para a abertura seguinte.
+    if (member || wasEditing) clearFieldErrors();
     clearModalError(form.querySelector("[data-form-error]"));
 
+    form.dataset.id = member ? String(member.id) : "";
+    form.dataset.exclusionDate = member?.exclusionDate ?? "";
+
+    const isLegacy = member && (!member.birthDate || !member.admissionDate || !member.race);
+    form.querySelector("[data-modal-title]").textContent = member ? "Editar cooperado" : "Cadastrar cooperado";
+    form.querySelector("[data-modal-subtitle]").textContent = !member ? CREATE_SUBTITLE
+        : isLegacy ? LEGACY_SUBTITLE
+        : EDIT_SUBTITLE;
+    form.querySelector("[data-form-submit]").textContent = member ? "Salvar alterações" : "Cadastrar cooperado";
+
     // O limite das datas acompanha o dia: a página pode ficar aberta de um dia
-    // para o outro.
+    // para o outro. No inativo, a admissão não passa da exclusão.
+    const today = todayIso();
+    const exclusion = form.dataset.exclusionDate;
     document.getElementById("cooperado-nascimento").max = yesterdayIso();
-    document.getElementById("cooperado-admissao").max = todayIso();
+    document.getElementById("cooperado-admissao").max = exclusion && exclusion < today ? exclusion : today;
     updateAllReadouts();
 
     modal.showModal();
-    document.getElementById("cooperado-nome").focus();
+
+    const nameInput = document.getElementById("cooperado-nome");
+    nameInput.focus();
+    if (member) nameInput.select();
 }
 
 function initCooperativeMemberModal() {
@@ -611,7 +716,16 @@ function initCooperativeMemberModal() {
     const openButton = document.querySelector("[data-open-member-modal]");
     if (!modal || !form || !openButton) return;
 
-    openButton.addEventListener("click", openMemberModal);
+    openButton.addEventListener("click", () => openMemberModal());
+
+    // Um listener só no <tbody>: as linhas são redesenhadas a cada recarga.
+    document.getElementById("tbodyCooperativeMembers").addEventListener("click", event => {
+        const editButton = event.target.closest("[data-edit-member]");
+        if (!editButton) return;
+
+        const member = membersById.get(editButton.dataset.editMember);
+        if (member) openMemberModal(member);
+    });
 
     modal.querySelectorAll("[data-modal-close]").forEach(button => {
         button.addEventListener("click", () => modal.close());

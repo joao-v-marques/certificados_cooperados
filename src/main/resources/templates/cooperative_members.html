@@ -440,7 +440,8 @@
                         <table class="table table--cards members-table">
                             <caption class="visually-hidden">
                                 Todos os cooperados cadastrados no sistema, com a admissão,
-                                a geração, a data de cadastro e a situação de cada um.
+                                a geração, a data de cadastro e a situação de cada um, e o
+                                botão para editar o cadastro.
                             </caption>
                             <thead>
                                 <tr>
@@ -449,6 +450,7 @@
                                     <th scope="col">Geração</th>
                                     <th scope="col">Cadastrado em</th>
                                     <th scope="col">Situação</th>
+                                    <th scope="col" class="members-table__actions-head">Ações</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyCooperativeMembers">
@@ -486,11 +488,16 @@
 </div>
 
 <!-- ==================================================================
-     Modal de cadastro do cooperado
+     Modal de cadastro e edição do cooperado
 
-     Aberto pelo botão "Cadastrar cooperado" do cabeçalho. Fechar sem
-     cadastrar (Cancelar, X ou Esc) mantém o que foi digitado: o formulário
-     só é limpo depois que o cadastro é aceito.
+     O mesmo formulário serve aos dois: o botão "Cadastrar cooperado" do
+     cabeçalho abre vazio, e o "Editar" de cada linha da tabela abre
+     preenchido. Título, texto de apoio e rótulo do botão são reescritos pelo
+     JS na abertura.
+
+     No cadastro, fechar sem enviar (Cancelar, X ou Esc) mantém o rascunho, e
+     ele volta mesmo depois de uma edição no meio. Na edição, fechar descarta
+     as alterações. A situação e a data de exclusão não entram aqui.
 
      O envio é feito pelo JS (fetch em JSON), por isso não há action: o submit
      é interceptado. TODO: campo oculto do token CSRF quando o CSRF for
@@ -502,8 +509,8 @@
     <form class="member-form" data-member-form novalidate>
         <header class="modal__head">
             <div>
-                <h2 class="modal__title" id="titulo-modal-cooperado">Cadastrar cooperado</h2>
-                <p class="modal__subtitle" id="subtitulo-modal-cooperado">
+                <h2 class="modal__title" id="titulo-modal-cooperado" data-modal-title>Cadastrar cooperado</h2>
+                <p class="modal__subtitle" id="subtitulo-modal-cooperado" data-modal-subtitle>
                     Depois de cadastrado, ele já pode receber lançamento de curso.
                 </p>
             </div>
