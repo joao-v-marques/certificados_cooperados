@@ -440,8 +440,8 @@
                         <table class="table table--cards members-table">
                             <caption class="visually-hidden">
                                 Todos os cooperados cadastrados no sistema, com a admissão,
-                                a geração, a data de cadastro e a situação de cada um, e o
-                                botão para editar o cadastro.
+                                a geração, a data de cadastro e a situação de cada um, e os
+                                botões para editar o cadastro e para desativar ou reativar.
                             </caption>
                             <thead>
                                 <tr>
@@ -631,8 +631,8 @@
                         </div>
                     </fieldset>
 
-                    <!-- A data de exclusão não tem campo: é gravada sozinha quando o
-                         cooperado é finalizado. -->
+                    <!-- A data de exclusão não tem campo aqui: ela é informada no modal
+                         de desativação, pelo botão "Desativar" da linha. -->
                     <div class="form-grid__full">
                         <label class="pcd-toggle" for="cooperado-pcd">
                             <span class="check pcd-toggle__check">
@@ -659,6 +659,99 @@
 
             <button type="button" class="btn btn--secondary" data-modal-close>Cancelar</button>
             <button type="submit" class="btn btn--primary" data-form-submit>Cadastrar cooperado</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ==================================================================
+     Modal de desativação e reativação do cooperado
+
+     Aberto pelo botão "Desativar" ou "Reativar" de cada linha: título, texto
+     de apoio e rótulo do botão de confirmar são reescritos pelo JS, porque a
+     consequência muda com o sentido da troca.
+
+     A ficha e a régua de permanência servem para conferir, antes de
+     confirmar, de quem é a troca e o tempo de cooperativa que fica gravado.
+     A régua se redesenha enquanto a data de encerramento é digitada.
+
+     Só a desativação tem campo: a data de encerramento vai no body do PATCH.
+     A reativação não manda nada, e o backend apaga a data gravada.
+
+     O envio é feito pelo JS, por isso não há action. TODO: campo oculto do
+     token CSRF quando o CSRF for reativado.
+     ================================================================== -->
+<dialog class="modal modal--notice member-status" data-status-modal aria-labelledby="titulo-situacao-cooperado"
+        aria-describedby="subtitulo-situacao-cooperado">
+
+    <form class="member-status__form" data-status-form novalidate>
+        <header class="modal__head">
+            <div>
+                <h2 class="modal__title" id="titulo-situacao-cooperado" data-status-title>Desativar cooperado</h2>
+                <p class="modal__subtitle" id="subtitulo-situacao-cooperado" data-status-subtitle></p>
+            </div>
+
+            <button type="button" class="btn-icon modal__close" data-modal-close>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <span class="visually-hidden">Fechar</span>
+            </button>
+        </header>
+
+        <div class="modal__body">
+
+            <!-- Ficha: quem é o cooperado e em que situação está agora. -->
+            <div class="member-status__summary">
+                <div class="member-status__who">
+                    <p class="member-status__name" data-status-name></p>
+                    <p class="member-status__detail" data-status-email></p>
+                    <p class="member-status__detail" data-status-meta></p>
+                </div>
+                <span class="badge" data-status-badge></span>
+            </div>
+
+            <!-- Régua de permanência: da admissão ao encerramento, com o tempo
+                 de cooperativa no meio. O estado das pontas vem em data-state. -->
+            <div class="tenure" data-status-timeline data-state="open">
+                <div class="tenure__track">
+                    <span class="tenure__dot tenure__dot--start" aria-hidden="true"></span>
+                    <span class="tenure__line">
+                        <span class="tenure__span" data-timeline-span aria-live="polite"></span>
+                    </span>
+                    <span class="tenure__dot tenure__dot--end" aria-hidden="true"></span>
+                </div>
+
+                <dl class="tenure__ends">
+                    <div class="tenure__end">
+                        <dt>Admissão</dt>
+                        <dd class="tabular" data-timeline-start></dd>
+                    </div>
+                    <div class="tenure__end tenure__end--last">
+                        <dt>Encerramento</dt>
+                        <dd class="tabular" data-timeline-end></dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="field" data-status-date-field>
+                <label class="field__label" for="cooperado-encerramento">Data de encerramento</label>
+                <input class="input tabular member-status__date" type="date" id="cooperado-encerramento"
+                       name="exclusionDate" required
+                       aria-describedby="dica-encerramento erro-encerramento">
+                <p class="field__hint" id="dica-encerramento">
+                    Dia em que o cooperado deixou a cooperativa. Não pode ser antes da admissão
+                    nem no futuro.
+                </p>
+                <p class="field__error is-hidden" id="erro-encerramento"></p>
+            </div>
+        </div>
+
+        <div class="modal__footer">
+            <!-- Recusa que não é de campo, como no modal de cadastro. -->
+            <p class="field__error modal__error is-hidden" data-status-error role="alert"></p>
+
+            <button type="button" class="btn btn--secondary" data-modal-close>Cancelar</button>
+            <button type="submit" class="btn btn--danger" data-status-confirm>Desativar cooperado</button>
         </div>
     </form>
 </dialog>

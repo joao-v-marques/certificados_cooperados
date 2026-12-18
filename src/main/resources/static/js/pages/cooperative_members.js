@@ -1,5 +1,6 @@
 /**
- * Página de cooperados: lista os cadastrados e cadastra ou edita por um modal.
+ * Página de cooperados: lista os cadastrados, cadastra ou edita por um modal e
+ * desativa ou reativa por outro.
  *
  * Contrato com o HTML (data-*):
  *   [data-open-member-modal]  botão do cabeçalho que abre o modal de cadastro
@@ -10,6 +11,18 @@
  *   [data-form-error]         recusa que não é de campo, no rodapé do modal
  *   [data-form-submit]        botão de cadastrar / salvar
  *   [data-edit-member="<id>"] botão "Editar" de cada linha da tabela
+ *   [data-status-member="<id>"]
+ *                             botão "Desativar" / "Reativar" de cada linha
+ *   [data-status-modal]       <dialog> da troca de situação, com o form
+ *                             [data-status-form] e os textos
+ *                             [data-status-title], [data-status-subtitle],
+ *                             a ficha [data-status-name], [data-status-email],
+ *                             [data-status-meta], [data-status-badge], o bloco
+ *                             do campo [data-status-date-field], a recusa
+ *                             [data-status-error] e [data-status-confirm]
+ *   [data-status-timeline]    régua de permanência (estado em data-state e
+ *                             data-start), com [data-timeline-start],
+ *                             [data-timeline-span] e [data-timeline-end]
  *   [data-modal-close]        qualquer botão que fecha o modal em que está
  *   [data-date-readout]       campo de data com leitura ao vivo ("birth" ou
  *                             "admission"), escrita em [data-readout-for]
@@ -17,8 +30,9 @@
  *   [data-kpi-*]              valores e notas dos cards de indicador
  *   [data-profile-list]       listas do perfil dos ativos ("generation", "race")
  *
- * Por id: tbodyCooperativeMembers e os pares
- * campo/erro listados em FIELDS (nome, email, raça, nascimento, admissão, PCD).
+ * Por id: tbodyCooperativeMembers, os pares campo/erro listados em FIELDS
+ * (nome, email, raça, nascimento, admissão, PCD) e o par cooperado-encerramento /
+ * erro-encerramento do modal de situação.
  *
  * O sucesso sai em toast (ver utils/notyf.js). Com o modal aberto o toast
  * ficaria atrás dele, então a recusa vai para o rodapé do modal, e o que é de
@@ -413,6 +427,18 @@ const EDIT_ICON = `
         <path d="M9.5 3 13 6.5 5.5 14H2v-3.5L9.5 3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
     </svg>`;
 
+const DEACTIVATE_ICON = `
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.4"/>
+        <path d="m4 12 8-8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`;
+
+const REACTIVATE_ICON = `
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M12.25 1.75v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
 // Preenche a tabela e, com a mesma lista, os indicadores do topo
 async function populateCooperativeMembersTable() {
     const tbodyCooperativeMembers = document.getElementById("tbodyCooperativeMembers");
@@ -451,6 +477,10 @@ async function populateCooperativeMembersTable() {
             const badgeClass = isActive ? "badge--success" : "badge--negative";
             const badgeLabel = isActive ? "Ativo" : "Inativo";
 
+            // O botão de situação faz o contrário do estado atual.
+            const statusModifier = isActive ? "deactivate" : "reactivate";
+            const statusVerb = isActive ? "Desativar" : "Reativar";
+
             const trCooperativeMembers = document.createElement("tr");
 
             // O email é opcional: sem ele a segunda linha do nome fica vazia.
@@ -470,6 +500,12 @@ async function populateCooperativeMembersTable() {
                             data-edit-member="${cooperativeMember.id}" aria-haspopup="dialog">
                         ${EDIT_ICON}
                         Editar<span class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
+                    </button>
+                    <button type="button"
+                            class="btn btn--secondary members-table__status members-table__status--${statusModifier}"
+                            data-status-member="${cooperativeMember.id}" aria-haspopup="dialog">
+                        ${isActive ? DEACTIVATE_ICON : REACTIVATE_ICON}
+                        ${statusVerb}<span class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
                     </button>
                 </td>
             `;
@@ -747,11 +783,269 @@ function initCooperativeMemberModal() {
 }
 
 /* =========================================================================
+   Situação (PATCH deactivate / reactivate)
+
+   O mesmo modal serve aos dois sentidos, e o sentido sai do estado atual do
+   cooperado: ativo abre a desativação, com o campo da data de encerramento;
+   inativo abre a reativação, sem campo, porque o backend apaga a data.
+   ========================================================================= */
+
+const DEACTIVATE_SUBTITLE = "Ele deixa de receber lançamento de curso e sai dos indicadores dos ativos. "
+    + "O cadastro e os cursos já lançados continuam guardados, e dá para reativar depois.";
+const REACTIVATE_SUBTITLE = "Ele volta a receber lançamento de curso e a contar nos indicadores dos ativos. "
+    + "A data de encerramento gravada é apagada.";
+
+function statusModal() {
+    return document.querySelector("[data-status-modal]");
+}
+
+function exclusionInput() {
+    return document.getElementById("cooperado-encerramento");
+}
+
+function showExclusionError(message) {
+    const errorElement = document.getElementById("erro-encerramento");
+
+    exclusionInput().setAttribute("aria-invalid", "true");
+    errorElement.textContent = message;
+    errorElement.classList.remove("is-hidden");
+}
+
+function clearExclusionError() {
+    const errorElement = document.getElementById("erro-encerramento");
+
+    exclusionInput().removeAttribute("aria-invalid");
+    errorElement.textContent = "";
+    errorElement.classList.add("is-hidden");
+}
+
+// Mesmas regras do request e do service. As mensagens falam em encerramento,
+// que é o nome do campo na tela; a recusa do backend, que só chega se esta
+// passar, ainda diz "exclusão".
+function validateExclusionDate(input, member) {
+    if (input.validity.badInput) return "Informe a data completa, com dia, mês e ano";
+    if (!input.value) return "Informe a data de encerramento";
+    if (input.value > todayIso()) return "A data de encerramento não pode estar no futuro";
+    if (member.admissionDate && input.value < member.admissionDate) {
+        return "A data de encerramento não pode ser anterior à data de admissão do cooperado.";
+    }
+    return null;
+}
+
+function tenureText(admission, end, isClosed) {
+    if (!admission) return "Sem data de admissão";
+
+    // Inativo de antes da V10 pode não ter a data gravada: sem a ponta final
+    // não há tempo a contar.
+    if (!end) return "Sem data de encerramento";
+
+    const years = fullYearsBetween(admission, end);
+    const suffix = isClosed ? "de cooperativa" : "de cooperativa até hoje";
+    return years < 1 ? `Menos de 1 ano ${suffix}` : `${pluralYears(years)} ${suffix}`;
+}
+
+// Redesenha a régua. Na desativação, `typedEnd` é o que está no campo: só
+// fecha a régua quando a data é aceitável, e a recusa sai no envio, como no
+// cadastro. Na reativação, a ponta final é a exclusão gravada.
+function renderTimeline(member, typedEnd = "") {
+    const timeline = document.querySelector("[data-status-timeline]");
+    const admission = member.admissionDate;
+    const today = todayIso();
+    const deactivating = member.isActive;
+
+    let end = null;
+    if (!deactivating) {
+        end = member.exclusionDate;
+    } else if (typedEnd && typedEnd <= today && (!admission || typedEnd >= admission)) {
+        end = typedEnd;
+    }
+
+    timeline.dataset.state = !deactivating ? "closed" : end ? "closing" : "open";
+    timeline.dataset.start = admission ? "known" : "unknown";
+
+    timeline.querySelector("[data-timeline-start]").textContent = admission ? formatDate(admission) : "Não informada";
+    timeline.querySelector("[data-timeline-end]").textContent = end
+        ? formatDate(end)
+        : deactivating ? "A informar" : "Não informada";
+
+    // Na desativação sem data, o tempo corre até hoje.
+    timeline.querySelector("[data-timeline-span]").textContent = deactivating && !end
+        ? tenureText(admission, today, false)
+        : tenureText(admission, end, true);
+}
+
+function openStatusModal(member) {
+    const modal = statusModal();
+    const form = modal.querySelector("[data-status-form]");
+    const confirmButton = form.querySelector("[data-status-confirm]");
+    const input = exclusionInput();
+    const deactivating = member.isActive;
+    const verb = deactivating ? "Desativar" : "Reativar";
+
+    form.reset();
+    form.dataset.id = String(member.id);
+    clearExclusionError();
+    clearModalError(form.querySelector("[data-status-error]"));
+
+    form.querySelector("[data-status-title]").textContent = `${verb} cooperado`;
+    form.querySelector("[data-status-subtitle]").textContent = deactivating ? DEACTIVATE_SUBTITLE : REACTIVATE_SUBTITLE;
+
+    // textContent, e não innerHTML: nome e e-mail vêm do cadastro.
+    form.querySelector("[data-status-name]").textContent = member.name;
+    form.querySelector("[data-status-email]").textContent = member.email ?? "";
+
+    const meta = [member.generationLabel ?? "Geração não informada"];
+    if (member.isPcd) meta.push("pessoa com deficiência");
+    form.querySelector("[data-status-meta]").textContent = meta.join(", ");
+
+    const badge = form.querySelector("[data-status-badge]");
+    badge.className = `badge ${member.isActive ? "badge--success" : "badge--negative"}`;
+    badge.textContent = member.isActive ? "Ativo" : "Inativo";
+
+    // Só a desativação tem campo; escondido, ele também sai da ordem do Tab.
+    form.querySelector("[data-status-date-field]").hidden = !deactivating;
+
+    // O limite acompanha o dia (a página pode ficar aberta de um dia para o
+    // outro) e o cooperado aberto. Cadastro antigo sem admissão não tem mínimo.
+    input.max = todayIso();
+    input.min = member.admissionDate ?? "";
+
+    confirmButton.textContent = `${verb} cooperado`;
+    confirmButton.classList.toggle("btn--danger", deactivating);
+    confirmButton.classList.toggle("btn--primary", !deactivating);
+
+    renderTimeline(member);
+
+    modal.showModal();
+
+    // Na desativação o que falta é a data; na reativação, só confirmar.
+    if (deactivating) input.focus();
+    else confirmButton.focus();
+}
+
+async function handleStatusSubmit(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const modal = form.closest("dialog");
+    const confirmButton = form.querySelector("[data-status-confirm]");
+    const errorElement = form.querySelector("[data-status-error]");
+    const input = exclusionInput();
+    const id = form.dataset.id;
+    const member = membersById.get(id);
+
+    // Enter repetido no campo não dispara um segundo PATCH enquanto o
+    // primeiro não volta.
+    if (!member || confirmButton.disabled) return;
+
+    const deactivating = member.isActive;
+
+    clearExclusionError();
+    clearModalError(errorElement);
+
+    const request = {method: "PATCH", credentials: "same-origin"};
+
+    if (deactivating) {
+        const message = validateExclusionDate(input, member);
+        if (message) {
+            showExclusionError(message);
+            input.focus();
+            return;
+        }
+
+        request.headers = {"Content-Type": "application/json"};
+        request.body = JSON.stringify({exclusionDate: input.value});
+    }
+
+    confirmButton.disabled = true;
+    confirmButton.classList.add("is-loading");
+
+    try {
+        const response = await fetch(`${API_URL}/${id}/${deactivating ? "deactivate" : "reactivate"}`, request);
+
+        if (response.status === 401) {
+            window.location.href = "login";
+            return;
+        }
+
+        const body = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            const fieldMessage = body?.fields?.exclusionDate;
+            if (fieldMessage) {
+                showExclusionError(fieldMessage);
+                input.focus();
+                return;
+            }
+
+            showModalError(errorElement, body?.message || (deactivating
+                ? "Não foi possível desativar o cooperado. Tente de novo."
+                : "Não foi possível reativar o cooperado. Tente de novo."));
+
+            // "Já está inativo/ativo" quer dizer que a tabela ficou para trás
+            // (troca feita em outra aba): recarregar deixa a linha certa para
+            // quando o modal fechar.
+            if (response.status === 400) populateCooperativeMembersTable();
+            return;
+        }
+
+        modal.close();
+        dismissNotifications();
+
+        // O Notyf monta a mensagem com innerHTML.
+        const name = escapeHtml(body?.name ?? member.name);
+        notifySuccess(deactivating ? `${name} foi desativado.` : `${name} foi reativado.`);
+
+        await populateCooperativeMembersTable();
+
+        // A linha foi redesenhada: o foco volta para o botão de situação dela,
+        // que agora faz o caminho inverso.
+        document.querySelector(`[data-status-member="${id}"]`)?.focus();
+    } catch (error) {
+        showModalError(errorElement, "Não foi possível conectar ao servidor. Tente de novo.");
+        console.error(error);
+    } finally {
+        confirmButton.disabled = false;
+        confirmButton.classList.remove("is-loading");
+    }
+}
+
+function initStatusModal() {
+    const modal = statusModal();
+    if (!modal) return;
+
+    const form = modal.querySelector("[data-status-form]");
+    const input = exclusionInput();
+
+    // Delegado no <tbody>, como o "Editar": as linhas são redesenhadas a cada
+    // recarga.
+    document.getElementById("tbodyCooperativeMembers").addEventListener("click", event => {
+        const statusButton = event.target.closest("[data-status-member]");
+        if (!statusButton) return;
+
+        const member = membersById.get(statusButton.dataset.statusMember);
+        if (member) openStatusModal(member);
+    });
+
+    modal.querySelectorAll("[data-modal-close]").forEach(button => {
+        button.addEventListener("click", () => modal.close());
+    });
+
+    input.addEventListener("input", () => {
+        const member = membersById.get(form.dataset.id);
+        if (member) renderTimeline(member, input.value);
+    });
+
+    form.addEventListener("submit", handleStatusSubmit);
+}
+
+/* =========================================================================
    Ligação
    ========================================================================= */
 
 function init() {
     initCooperativeMemberModal();
+    initStatusModal();
     populateCooperativeMembersTable();
 }
 

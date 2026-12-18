@@ -207,17 +207,46 @@
   text-align: right;
 }
 
-/* Botão com texto, e não só ícone: é a única ação da linha, e "Editar"
-   escrito dispensa adivinhar o que o lápis faz. Mais baixo que o botão
-   padrão para caber na linha da tabela sem esticá-la. */
-.members-table__edit {
+/* Botões com texto, e não só ícone: "Editar" e "Desativar" escritos
+   dispensam adivinhar o que cada desenho faz. Mais baixos que o botão padrão
+   para caber na linha da tabela sem esticá-la. */
+.members-table__edit,
+.members-table__status {
   height: 32px;
 }
 
-/* No celular, em cartão, o botão ocupa a largura do rodapé do cartão: alvo
-   de toque maior e alinhado com o resto do conteúdo. */
+/* Os dois botões da linha são parentes: mais perto um do outro que do resto. */
+.members-table .table__actions > * + * {
+  margin-left: var(--space-8);
+}
+
+/* A cor da consequência só aparece no hover, para a coluna não ficar
+   gritando vermelho em toda linha ativa. */
+.members-table__status--deactivate:hover:not(:disabled) {
+  color: var(--color-danger-text);
+}
+
+.members-table__status--reactivate:hover:not(:disabled) {
+  color: var(--color-success-text);
+}
+
+/* No celular, em cartão, os dois botões dividem o rodapé do cartão em duas
+   colunas iguais: alvo de toque maior e alinhado com o resto do conteúdo. A
+   célula já deixou de ser célula de tabela no modo cartão, então virar grid
+   aqui não desalinha nada. */
 @media (max-width: 767px) {
-  .members-table__edit {
+  .members-table .table__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+
+  .members-table .table__actions > * + * {
+    margin-left: 0;
+  }
+
+  .members-table__edit,
+  .members-table__status {
     width: 100%;
     height: var(--control-height);
   }
@@ -393,6 +422,202 @@
 }
 
 /* --------------------------------------------------------------------------
+   Modal de desativação e reativação
+
+   Mais estreito que o aviso padrão (720px): é uma ficha, uma régua e no
+   máximo um campo de data.
+   -------------------------------------------------------------------------- */
+
+.member-status {
+  width: min(560px, calc(100vw - var(--space-32)));
+}
+
+/* Mesmo caso do .member-form: o form é o filho direto do <dialog> e repete a
+   coluna flex para que só o corpo role. */
+.member-status__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.member-status .modal__body {
+  gap: var(--space-24);
+}
+
+/* Ficha do cooperado: a mesma barra lateral e o mesmo fundo rebaixado da
+   confirmação de credenciado, para o nome não depender da memória de qual
+   linha foi clicada. */
+.member-status__summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface-sunken);
+}
+
+.member-status__who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.member-status__name {
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.member-status__detail {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* E-mail é opcional: sem ele a linha some em vez de deixar um vão. */
+.member-status__detail:empty {
+  display: none;
+}
+
+.member-status__summary .badge {
+  flex: none;
+}
+
+/* Régua de permanência
+
+   Duas pontas e a linha entre elas, com o tempo de cooperativa assentado no
+   meio da linha. O estado vem em data-state, escrito pelo JS:
+     open     desativação sem data ainda: ponta final vazada, linha apagada
+     closing  desativação com data válida: a linha se completa e a ponta
+              final fecha em vermelho, a cor da ação que vai ser confirmada
+     closed   reativação: o período encerrado que está gravado
+   e data-start="unknown" marca o cadastro antigo sem data de admissão. */
+
+.tenure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.tenure__track {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--space-32);
+}
+
+.tenure__dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-brand-deep);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-deep);
+  transition: background-color var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease);
+}
+
+/* O texto fica por cima da linha, com o fundo do modal recortando o traço
+   em volta dele. */
+.tenure__line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2px;
+  background-color: var(--color-brand-deep);
+  transition: background-color var(--duration-base) var(--ease);
+}
+
+.tenure__span {
+  padding-inline: var(--space-8);
+  background-color: var(--color-surface);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-heading);
+  text-align: center;
+}
+
+.tenure[data-state="open"] .tenure__line {
+  background-color: var(--color-border-strong);
+}
+
+.tenure[data-state="open"] .tenure__dot--end {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface);
+}
+
+.tenure[data-state="closing"] .tenure__dot--end {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger);
+}
+
+.tenure[data-state="closed"] .tenure__line {
+  background-color: var(--color-text-muted);
+}
+
+.tenure[data-state="closed"] .tenure__dot--end {
+  border-color: var(--color-negative);
+  background-color: var(--color-negative);
+}
+
+/* Sem data de admissão não há começo a marcar: ponta vazada e linha
+   tracejada, que é o desenho de "não se sabe". */
+.tenure[data-start="unknown"] .tenure__dot--start {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface);
+}
+
+.tenure[data-start="unknown"] .tenure__line {
+  background: repeating-linear-gradient(
+    to right,
+    var(--color-border-strong) 0 var(--space-8),
+    transparent var(--space-8) calc(var(--space-8) + var(--space-4))
+  );
+}
+
+.tenure__ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+}
+
+.tenure__end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tenure__end--last {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.tenure__end dt {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--color-text-muted);
+}
+
+.tenure__end dd {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+/* O campo de data não precisa da largura do modal inteiro. */
+.member-status__date {
+  max-width: 240px;
+}
+
+/* --------------------------------------------------------------------------
    Responsivo
    -------------------------------------------------------------------------- */
 
@@ -433,11 +658,28 @@
   .member-form .modal__error {
     max-width: none;
   }
+
+  /* Mesmo empilhamento do rodapé do cadastro. A largura dos botões já vem
+     do .modal--notice. */
+  .member-status .modal__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .member-status .modal__error {
+    max-width: none;
+  }
+
+  .member-status__date {
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .race-picker__option,
-  .pcd-toggle {
+  .pcd-toggle,
+  .tenure__dot,
+  .tenure__line {
     transition: none;
   }
 }
