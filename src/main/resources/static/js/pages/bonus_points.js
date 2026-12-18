@@ -2,8 +2,14 @@
  * Matriz da pontuação premiada: uma linha por cooperado ativo, uma coluna por
  * evento do ano.
  *
- * Endpoint (sob o context-path da aplicação):
+ * Endpoints (sob o context-path da aplicação):
  *   GET /api/v1/bonus-points/report?year=   cabeçalho, colunas, linhas e faixas
+ *   GET /api/v1/bonus-letters?year=         quem já tem carta salva no ano
+ *   GET /api/v1/benefit-options             catálogo do modal da carta
+ *   GET /api/v1/bonus-letters/{ano}/members/{id}       carta salva (204 = ainda não há)
+ *   PUT /api/v1/bonus-letters/{ano}/members/{id}       {items: [{optionId, quantity}], complement}
+ *   GET /api/v1/bonus-letters/{ano}/members/{id}/pdf   PDF da carta
+ *   GET /api/v1/bonus-letters/{ano}/pdf                zip com as cartas salvas do ano
  *
  * Tudo vem dessa chamada só, de propósito: indicadores, colunas e linhas são
  * recortes do mesmo ano, e separar em duas chamadas abriria a chance de a tela
@@ -13,6 +19,9 @@
  * possível chegam prontos do backend — a régua das faixas é regra de negócio da
  * PointsBandPolicy, e duplicá-la aqui garantiria divergência na primeira vez que
  * ela mudasse. Os limites da legenda também vêm da resposta, pelo mesmo motivo.
+ *
+ * A carta segue a mesma ideia: a prévia da frase de benefícios é a que o
+ * servidor devolveu no último salvamento, nunca uma montagem feita aqui.
  *
  * Contrato com o HTML (data-*):
  *   [data-year-filter]     select do ano-base, escopa a tela inteira
@@ -27,11 +36,44 @@
  *   [data-table-count]     rodapé com a contagem
  *   [data-table-filters]   barra de filtros da matriz; qualquer mudança refiltra
  *   [data-filter-clear]    zera os quatro campos de uma vez
+ *   [data-letters-count]   quantas cartas do ano estão salvas e quantas pendentes
+ *   [data-letters-zip]     baixa o zip com as cartas salvas do ano
+ *   [data-letter-open="<id>"]  botão da linha que abre a carta do cooperado
+ *
+ * Modal da carta:
+ *   [data-letter-modal]    <dialog> da carta
+ *   [data-letter-form]     formulário; o submit salva
+ *   [data-letter-subtitle] cooperado, ano-base e faixa
+ *   [data-letter-fields]   <fieldset> desabilitado enquanto a carta carrega
+ *   [data-letter-legend]   legenda com o ano dos benefícios
+ *   [data-letter-options]  <ol> do catálogo; cada <li> leva [data-option-id]
+ *     [data-option-check]     checkbox da opção
+ *     [data-option-order]     posição na frase, pela ordem em que foi marcada
+ *     [data-option-quantity]  quantidade, só nas opções que pedem
+ *   [data-letter-retired]  aviso de item salvo cuja opção foi desativada
+ *   [data-letter-complement]       textarea do complemento
+ *   [data-letter-complement-count] contador de caracteres
+ *   [data-letter-preview]      a frase salva, como sai no PDF
+ *   [data-letter-preview-note] aviso de alteração ainda não salva
+ *   [data-letter-error]    recusa no rodapé do modal
+ *   [data-letter-status]   confirmação no rodapé do modal
+ *   [data-letter-pdf]      baixa o PDF da carta salva
+ *   [data-letter-save]     botão de salvar
+ *   [data-modal-close]     qualquer botão que fecha o modal
  */
 
-import {notifyError} from "../utils/notyf.js";
+import {notifyError, notifyInfo} from "../utils/notyf.js";
+import {downloadFile} from "../utils/download.js";
 
 const REPORT_URL = "/certificados-cooperados/api/v1/bonus-points/report";
+const LETTERS_URL = "/certificados-cooperados/api/v1/bonus-letters";
+const OPTIONS_URL = "/certificados-cooperados/api/v1/benefit-options";
+
+/** Complemento sugerido numa carta nova, igual ao do modelo em Word. */
+const DEFAULT_COMPLEMENT = "que serão pagos na próxima produção.";
+
+const COMPLEMENT_MAX_LENGTH = 300;
+const QUANTITY_MAX = 365;
 
 /** Ano-base em vigor na tela. */
 let currentYear = new Date().getFullYear();
@@ -39,6 +81,16 @@ let currentYear = new Date().getFullYear();
 /** Resposta do ano em vigor, guardada para os filtros refazerem a matriz sem
  *  nova chamada à API a cada campo trocado. */
 let currentReport = null;
+
+/** memberId → updatedAt de quem já tem carta salva no ano em vigor. */
+let lettersByMember = new Map();
+
+/** Cada carga ganha um número; resposta que chega depois de outra carga
+ *  (troca rápida de ano) é de um ano antigo e é descartada. */
+let loadSequence = 0;
+
+/** Catálogo do modal, carregado na primeira abertura e reaproveitado. */
+let benefitOptions = null;
 
 /* =========================================================================
    Texto vindo do banco
@@ -60,8 +112,19 @@ function formatDate(isoDate) {
    Chamada à API
    ========================================================================= */
 
-async function apiRequest(url) {
-    const response = await fetch(url, {credentials: "same-origin"});
+/**
+ * Devolve {ok, status, body} — ou `null` quando a sessão caiu e a navegação
+ * para o login já foi disparada. 204 chega com body nulo.
+ */
+async function apiRequest(url, {method = "GET", body} = {}) {
+    const options = {method, credentials: "same-origin"};
+
+    if (body !== undefined) {
+        options.headers = {"Content-Type": "application/json"};
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(url, options);
 
     if (response.status === 401) {
         window.location.href = "login";
@@ -282,6 +345,7 @@ function renderHead(events) {
         <th scope="col" class="matrix__num">Total</th>
         <th scope="col" class="matrix__num">%</th>
         <th scope="col" class="matrix__num">Faixa</th>
+        <th scope="col" class="matrix__num">Carta</th>
     `;
 }
 
@@ -308,6 +372,7 @@ function buildRow(member, events) {
         <td class="matrix__cell matrix__total" data-label="Total">${member.totalPoints}</td>
         <td class="matrix__cell matrix__total" data-label="Percentual">${member.percentage}%</td>
         <td class="matrix__cell" data-label="Faixa"><span class="band band--${member.band}">${bandLabel(member.band)}</span></td>
+        <td class="matrix__cell matrix__letter" data-label="Carta">${letterCell(member)}</td>
     `;
 
     return row;
@@ -329,7 +394,7 @@ function renderMatrixBody(report, filteredMembers, filtering) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
         cell.className = "matrix__empty-row";
-        cell.colSpan = events.length + 5;
+        cell.colSpan = events.length + 6;
         cell.textContent = "Nenhum cooperado corresponde aos filtros.";
         row.appendChild(cell);
         body.appendChild(row);
@@ -361,6 +426,493 @@ function renderMatrix(report) {
 }
 
 /* =========================================================================
+   Cartas do ano: coluna da matriz, contagem e zip
+   ========================================================================= */
+
+const ZIP_LABEL = "Baixar cartas do ano (.zip)";
+const PDF_LABEL = "Baixar PDF";
+
+function plural(count, singular, pluralForm) {
+    return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+/** Botão da carta na linha; quem ainda não tem carta salva ganha a marca de pendente. */
+function letterCell(member) {
+    const pending = lettersByMember.has(member.id)
+        ? ""
+        : `<span class="badge badge--warning">Pendente</span>`;
+
+    return `
+        <span class="matrix__letter-content">
+            <button type="button" class="btn-link" data-letter-open="${member.id}"
+                    aria-label="Carta de ${escapeHtml(member.name)}">Carta</button>
+            ${pending}
+        </span>
+    `;
+}
+
+/**
+ * Conta só as cartas de quem está na matriz: a carta salva de alguém desativado
+ * depois não entra no zip, então também não pode entrar na contagem.
+ */
+function updateLettersSummary() {
+    const members = currentReport?.members ?? [];
+    const saved = members.filter(member => lettersByMember.has(member.id)).length;
+    const pending = members.length - saved;
+
+    document.querySelector("[data-letters-count]").textContent =
+        `${plural(saved, "carta salva", "cartas salvas")} · ${plural(pending, "pendente", "pendentes")}`;
+
+    document.querySelector("[data-letters-zip]").disabled = saved === 0;
+}
+
+async function handleZipDownload(event) {
+    const button = event.currentTarget;
+    const year = currentYear;
+
+    button.disabled = true;
+    button.textContent = "Gerando cartas…";
+
+    // O lote gera um PDF por cooperado no servidor; sem aviso o botão parado
+    // parece travado.
+    notifyInfo("Gerando as cartas do ano. Com muitos cooperados isso leva alguns instantes.");
+
+    try {
+        const result = await downloadFile(`${LETTERS_URL}/${year}/pdf`, `pontuacao-premiada-${year}.zip`);
+        if (!result) return;
+
+        if (!result.ok) {
+            notifyError(result.message || "Não foi possível gerar as cartas do ano. Tente de novo.");
+        }
+    } catch (error) {
+        notifyError("Não foi possível conectar ao servidor. Tente de novo.");
+        console.error(error);
+    } finally {
+        button.textContent = ZIP_LABEL;
+        updateLettersSummary();
+    }
+}
+
+/* =========================================================================
+   Modal da carta
+   ========================================================================= */
+
+/** O que o modal aberto está editando. */
+const letterState = {
+    member: null,   // linha da matriz do cooperado
+    year: null,     // ano-base em que o modal foi aberto
+    sequence: 0,    // muda a cada abertura e fechamento; resposta de outra abertura é descartada
+    order: [],      // ids das opções marcadas, na ordem em que saem na frase
+    saved: false,   // já existe carta salva no servidor
+    dirty: false,   // há alteração que ainda não foi salva
+};
+
+const letterElements = () => ({
+    modal: document.querySelector("[data-letter-modal]"),
+    form: document.querySelector("[data-letter-form]"),
+    subtitle: document.querySelector("[data-letter-subtitle]"),
+    fields: document.querySelector("[data-letter-fields]"),
+    legend: document.querySelector("[data-letter-legend]"),
+    options: document.querySelector("[data-letter-options]"),
+    retired: document.querySelector("[data-letter-retired]"),
+    complement: document.querySelector("[data-letter-complement]"),
+    complementCount: document.querySelector("[data-letter-complement-count]"),
+    preview: document.querySelector("[data-letter-preview]"),
+    previewNote: document.querySelector("[data-letter-preview-note]"),
+    error: document.querySelector("[data-letter-error]"),
+    status: document.querySelector("[data-letter-status]"),
+    pdf: document.querySelector("[data-letter-pdf]"),
+    save: document.querySelector("[data-letter-save]"),
+});
+
+function showFooterMessage(element, message) {
+    element.textContent = message;
+    element.classList.remove("is-hidden");
+}
+
+function clearFooterMessages() {
+    const {error, status} = letterElements();
+
+    [error, status].forEach(element => {
+        element.textContent = "";
+        element.classList.add("is-hidden");
+    });
+}
+
+/** O catálogo muda raramente: uma chamada na primeira abertura serve à sessão toda. */
+async function loadBenefitOptions() {
+    if (benefitOptions) return benefitOptions;
+
+    const result = await apiRequest(OPTIONS_URL);
+    if (!result) return null;
+
+    if (!result.ok) {
+        throw new Error(result.body?.message || `A API respondeu ${result.status}`);
+    }
+
+    benefitOptions = result.body ?? [];
+    return benefitOptions;
+}
+
+function optionRow(optionId) {
+    return letterElements().options.querySelector(`[data-option-id="${optionId}"]`);
+}
+
+function renderOptions(options) {
+    const list = letterElements().options;
+
+    if (options.length === 0) {
+        list.innerHTML = `<li class="letter-options__empty">Nenhum benefício ativo no catálogo.</li>`;
+        return;
+    }
+
+    list.innerHTML = options
+        .map(option => {
+            const quantity = option.requiresQuantity
+                ? `
+                    <span class="letter-option__quantity" hidden>
+                        <label class="visually-hidden" for="carta-quantidade-${option.id}">
+                            Quantidade de ${escapeHtml(option.label)}
+                        </label>
+                        <input class="input letter-option__input" type="number"
+                               id="carta-quantidade-${option.id}" min="1" max="${QUANTITY_MAX}" step="1"
+                               inputmode="numeric" placeholder="Qtd." data-option-quantity>
+                    </span>`
+                : "";
+
+            return `
+                <li class="letter-option" data-option-id="${option.id}">
+                    <span class="letter-option__order tabular" data-option-order aria-hidden="true"></span>
+                    <label class="check letter-option__check">
+                        <input type="checkbox" data-option-check>
+                        <span>${escapeHtml(option.label)}</span>
+                    </label>
+                    ${quantity}
+                </li>
+            `;
+        })
+        .join("");
+}
+
+/** Numeração, destaque e campo de quantidade seguem a ordem de marcação. */
+function syncOptionRows() {
+    letterElements().options.querySelectorAll("[data-option-id]").forEach(row => {
+        const position = letterState.order.indexOf(Number(row.dataset.optionId));
+        const selected = position >= 0;
+
+        row.classList.toggle("is-selected", selected);
+        row.querySelector("[data-option-order]").textContent = selected ? `${position + 1}º` : "";
+
+        const quantity = row.querySelector(".letter-option__quantity");
+        if (quantity) quantity.hidden = !selected;
+    });
+}
+
+function updateComplementCount() {
+    const {complement, complementCount} = letterElements();
+    complementCount.textContent = `${complement.value.length} de ${COMPLEMENT_MAX_LENGTH} caracteres`;
+}
+
+/** A frase vem pronta do servidor; o prefixo é o mesmo texto fixo do PDF. */
+function setPreview(letter) {
+    const {preview} = letterElements();
+
+    if (!letter) {
+        preview.textContent = "A frase aparece aqui depois de salvar.";
+        preview.classList.add("is-empty");
+        return;
+    }
+
+    preview.textContent = `Seus benefícios para o ano de ${letter.benefitsYear} serão: ${letter.benefitsSentence}`;
+    preview.classList.remove("is-empty");
+}
+
+/** O PDF sai da versão salva: com alteração pendente, baixar daria a carta antiga. */
+function syncPdfButton() {
+    letterElements().pdf.disabled = !letterState.saved || letterState.dirty;
+}
+
+function markDirty() {
+    const {previewNote, status} = letterElements();
+
+    letterState.dirty = true;
+
+    previewNote.textContent = letterState.saved
+        ? "Alteração ainda não salva: a frase acima e o PDF são da última versão salva."
+        : "Salve para ver a frase e liberar o PDF.";
+    previewNote.hidden = false;
+
+    status.classList.add("is-hidden");
+    syncPdfButton();
+}
+
+function applySavedLetter(letter, options) {
+    const {complement, retired} = letterElements();
+    const active = new Set(options.map(option => option.id));
+
+    letter.items
+        .filter(item => active.has(item.optionId))
+        .forEach(item => {
+            const row = optionRow(item.optionId);
+            row.querySelector("[data-option-check]").checked = true;
+
+            const quantity = row.querySelector("[data-option-quantity]");
+            if (quantity && item.quantity != null) quantity.value = item.quantity;
+
+            letterState.order.push(item.optionId);
+        });
+
+    // Item salvo cuja opção foi desativada não tem checkbox para voltar: avisa
+    // em vez de sumir calado, porque salvar de novo vai tirá-lo da carta.
+    const retiredItems = letter.items.filter(item => !active.has(item.optionId));
+
+    if (retiredItems.length > 0) {
+        retired.textContent = "Saem da carta ao salvar de novo, porque a opção foi desativada: "
+            + retiredItems.map(item => item.renderedText).join("; ") + ".";
+        retired.hidden = false;
+    }
+
+    complement.value = letter.complement ?? "";
+    letterState.saved = true;
+    setPreview(letter);
+}
+
+async function openLetterModal(memberId) {
+    const member = (currentReport?.members ?? []).find(row => row.id === memberId);
+    if (!member) return;
+
+    const elements = letterElements();
+    const sequence = ++letterState.sequence;
+    const year = currentYear;
+
+    Object.assign(letterState, {member, year, order: [], saved: false, dirty: false});
+
+    clearFooterMessages();
+    elements.subtitle.textContent =
+        `${member.name} · ano-base ${year} · ${member.percentage}% (${bandLabel(member.band)})`;
+    elements.legend.textContent = `Benefícios para ${year + 1}`;
+    elements.options.innerHTML = `<li class="letter-options__empty">Carregando…</li>`;
+    elements.retired.hidden = true;
+    elements.complement.value = "";
+    elements.previewNote.hidden = true;
+    elements.fields.disabled = true;
+    elements.complement.disabled = true;
+    elements.save.disabled = true;
+    elements.pdf.disabled = true;
+
+    updateComplementCount();
+    setPreview(null);
+
+    elements.modal.showModal();
+
+    try {
+        const [options, letter] = await Promise.all([
+            loadBenefitOptions(),
+            apiRequest(`${LETTERS_URL}/${year}/members/${member.id}`),
+        ]);
+
+        // Fechado ou reaberto para outro cooperado enquanto esperava
+        if (sequence !== letterState.sequence) return;
+        if (!options || !letter) return;
+
+        if (!letter.ok) {
+            throw new Error(letter.body?.message || `A API respondeu ${letter.status}`);
+        }
+
+        renderOptions(options);
+
+        // 204: ainda não há carta, então ela nasce com o complemento do modelo
+        if (letter.status === 204 || !letter.body) {
+            elements.complement.value = DEFAULT_COMPLEMENT;
+        } else {
+            applySavedLetter(letter.body, options);
+        }
+
+        syncOptionRows();
+        updateComplementCount();
+
+        elements.fields.disabled = false;
+        elements.complement.disabled = false;
+        elements.save.disabled = options.length === 0;
+        syncPdfButton();
+    } catch (error) {
+        if (sequence !== letterState.sequence) return;
+
+        showFooterMessage(elements.error, "Não foi possível carregar a carta. Feche e tente de novo.");
+        console.error(error);
+    }
+}
+
+function handleOptionChange(event) {
+    const check = event.target.closest("[data-option-check]");
+
+    if (check) {
+        const row = check.closest("[data-option-id]");
+        const optionId = Number(row.dataset.optionId);
+
+        letterState.order = letterState.order.filter(id => id !== optionId);
+        if (check.checked) letterState.order.push(optionId);
+
+        syncOptionRows();
+
+        // Quem marca uma opção com quantidade vai digitar o número em seguida
+        if (check.checked) row.querySelector("[data-option-quantity]")?.focus();
+    }
+
+    event.target.removeAttribute("aria-invalid");
+    markDirty();
+}
+
+/** Monta os itens na ordem da frase; devolve null depois de apontar o erro. */
+function collectItems() {
+    const {error} = letterElements();
+    const items = [];
+
+    for (const optionId of letterState.order) {
+        const option = benefitOptions.find(candidate => candidate.id === optionId);
+        let quantity = null;
+
+        if (option.requiresQuantity) {
+            const input = optionRow(optionId).querySelector("[data-option-quantity]");
+            const value = Number(input.value);
+
+            if (input.value === "" || !Number.isInteger(value) || value < 1 || value > QUANTITY_MAX) {
+                showFooterMessage(error, `Informe a quantidade de "${option.label}", de 1 a ${QUANTITY_MAX}.`);
+                input.setAttribute("aria-invalid", "true");
+                input.focus();
+                return null;
+            }
+
+            quantity = value;
+        }
+
+        items.push({optionId, quantity});
+    }
+
+    if (items.length === 0) {
+        showFooterMessage(error, "Marque pelo menos um benefício.");
+        return null;
+    }
+
+    return items;
+}
+
+async function handleLetterSubmit(event) {
+    event.preventDefault();
+
+    const elements = letterElements();
+    const {member, year, sequence} = letterState;
+    if (!member) return;
+
+    clearFooterMessages();
+
+    const items = collectItems();
+    if (!items) return;
+
+    elements.save.disabled = true;
+
+    try {
+        const result = await apiRequest(`${LETTERS_URL}/${year}/members/${member.id}`, {
+            method: "PUT",
+            body: {items, complement: elements.complement.value},
+        });
+        if (!result) return;
+        if (sequence !== letterState.sequence) return;
+
+        if (!result.ok) {
+            showFooterMessage(elements.error, result.body?.message || "Não foi possível salvar a carta. Tente de novo.");
+            return;
+        }
+
+        letterState.saved = true;
+        letterState.dirty = false;
+
+        setPreview(result.body);
+        elements.previewNote.hidden = true;
+        showFooterMessage(elements.status, "Carta salva.");
+
+        // A linha sai de "pendente" e a contagem do zip acompanha, sem recarregar a matriz
+        if (year === currentYear) {
+            lettersByMember.set(member.id, result.body.updatedAt);
+            applyFilters();
+            updateLettersSummary();
+        }
+    } catch (error) {
+        showFooterMessage(elements.error, "Não foi possível conectar ao servidor. Tente de novo.");
+        console.error(error);
+    } finally {
+        elements.save.disabled = false;
+        syncPdfButton();
+    }
+}
+
+async function handleLetterPdf() {
+    const elements = letterElements();
+    const {member, year} = letterState;
+    if (!member) return;
+
+    clearFooterMessages();
+
+    elements.pdf.disabled = true;
+    elements.pdf.textContent = "Gerando PDF…";
+
+    try {
+        const result = await downloadFile(`${LETTERS_URL}/${year}/members/${member.id}/pdf`, `pontuacao-${year}.pdf`);
+        if (!result) return;
+
+        // Com o modal aberto o toast ficaria atrás dele: a recusa vai para o rodapé
+        if (!result.ok) {
+            showFooterMessage(elements.error, result.message || "Não foi possível gerar o PDF da carta.");
+        }
+    } catch (error) {
+        showFooterMessage(elements.error, "Não foi possível conectar ao servidor. Tente de novo.");
+        console.error(error);
+    } finally {
+        elements.pdf.textContent = PDF_LABEL;
+        syncPdfButton();
+    }
+}
+
+function initLetters() {
+    const elements = letterElements();
+    if (!elements.modal) return;
+
+    // Um ouvinte no <tbody> cobre todas as linhas, inclusive as refeitas pelos filtros
+    document.querySelector("[data-matrix-body]").addEventListener("click", event => {
+        const button = event.target.closest("[data-letter-open]");
+        if (button) openLetterModal(Number(button.dataset.letterOpen));
+    });
+
+    document.querySelector("[data-letters-zip]").addEventListener("click", handleZipDownload);
+
+    elements.options.addEventListener("change", handleOptionChange);
+    elements.options.addEventListener("input", event => {
+        if (event.target.matches("[data-option-quantity]")) {
+            event.target.removeAttribute("aria-invalid");
+            markDirty();
+        }
+    });
+
+    elements.complement.addEventListener("input", () => {
+        updateComplementCount();
+        markDirty();
+    });
+
+    elements.form.addEventListener("submit", handleLetterSubmit);
+    elements.pdf.addEventListener("click", handleLetterPdf);
+
+    elements.modal.querySelectorAll("[data-modal-close]").forEach(button => {
+        button.addEventListener("click", () => elements.modal.close());
+    });
+
+    // Fechar invalida qualquer resposta ainda em voo para este modal
+    elements.modal.addEventListener("close", () => {
+        letterState.sequence++;
+        letterState.member = null;
+    });
+}
+
+/* =========================================================================
    Carga
    ========================================================================= */
 
@@ -368,16 +920,33 @@ async function loadReport() {
     const reportBlock = document.querySelector("[data-report]");
     const emptyState = document.querySelector("[data-empty-state]");
 
+    const sequence = ++loadSequence;
+    const year = currentYear;
+
     try {
-        const result = await apiRequest(`${REPORT_URL}?year=${currentYear}`);
-        if (!result) return;
+        // Matriz e cartas do mesmo ano, juntas: a coluna "Carta" e a contagem do
+        // zip não podem falar de um ano enquanto as linhas falam de outro.
+        const [result, letters] = await Promise.all([
+            apiRequest(`${REPORT_URL}?year=${year}`),
+            apiRequest(`${LETTERS_URL}?year=${year}`),
+        ]);
+
+        // Outra carga começou enquanto esta esperava: esta resposta é de um ano antigo.
+        if (sequence !== loadSequence) return;
+
+        if (!result || !letters) return;
 
         if (!result.ok) {
             throw new Error(result.body?.message || `A API respondeu ${result.status}`);
         }
 
+        if (!letters.ok) {
+            throw new Error(letters.body?.message || `A API respondeu ${letters.status}`);
+        }
+
         const report = result.body;
         currentReport = report;
+        lettersByMember = new Map((letters.body ?? []).map(letter => [letter.memberId, letter.updatedAt]));
 
         fillYearFilter(report.availableYears);
 
@@ -394,10 +963,14 @@ async function loadReport() {
         renderBandLegend(report);
         populateBandFilter(report.bands);
         renderMatrix(report);
+        updateLettersSummary();
     } catch (error) {
+        if (sequence !== loadSequence) return;
+
         // Falha de rede não é "nenhum cooperado cadastrado": os dois blocos
         // continuam ocultos para a tela não mentir sobre o estado do cadastro.
         currentReport = null;
+        lettersByMember = new Map();
         emptyState.hidden = true;
         reportBlock.hidden = true;
 
@@ -441,6 +1014,7 @@ function initFilters() {
 function init() {
     initYearFilter();
     initFilters();
+    initLetters();
     loadReport();
 }
 

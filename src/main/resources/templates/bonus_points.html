@@ -446,6 +446,16 @@
                                 <h2 class="card__title" id="titulo-matriz">Cooperados</h2>
                                 <p class="card__subtitle" data-matrix-caption></p>
                             </div>
+
+                            <!-- Cartas do ano. A contagem fica visível antes do download para
+                                 ninguém baixar o lote achando que ele cobre todo mundo: só sai
+                                 carta de quem já teve os benefícios preenchidos. -->
+                            <div class="letters-actions">
+                                <p class="letters-actions__count tabular" data-letters-count></p>
+                                <button type="button" class="btn btn--secondary" data-letters-zip disabled>
+                                    Baixar cartas do ano (.zip)
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Filtros aplicados no navegador, sobre os cooperados que a matriz já
@@ -497,7 +507,7 @@
                                 <thead>
                                     <tr data-matrix-head>
                                         <!-- As colunas de evento são inseridas pelo JS entre
-                                             "Cursos" e "Total". -->
+                                             "Cursos" e "Total"; a da carta fecha a linha. -->
                                     </tr>
                                 </thead>
                                 <tbody data-matrix-body>
@@ -522,6 +532,80 @@
         </main>
     </div>
 </div>
+
+<!-- ==================================================================
+     Modal da carta de pontuação
+
+     Só a seção de benefícios é escrita aqui: a pontuação da carta sai da própria
+     matriz, no backend, na hora de gerar o PDF. A prévia mostra a frase como o
+     servidor a montou no último salvamento, e não uma montagem feita em JS, para
+     a tela nunca prometer um texto diferente do que sai no PDF.
+     ================================================================== -->
+<dialog class="modal letter-modal" data-letter-modal aria-labelledby="titulo-carta">
+
+    <form class="letter-modal__panel" data-letter-form novalidate>
+
+        <header class="modal__head">
+            <div>
+                <h2 class="modal__title" id="titulo-carta">Carta de pontuação</h2>
+                <p class="modal__subtitle" data-letter-subtitle></p>
+            </div>
+
+            <button type="button" class="btn-icon modal__close" data-modal-close>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <span class="visually-hidden">Fechar a carta</span>
+            </button>
+        </header>
+
+        <div class="modal__body letter-modal__body">
+
+            <!-- Desabilitado enquanto a carta salva ainda está chegando: marcar algo
+                 antes disso seria sobrescrito pela resposta. -->
+            <fieldset class="fieldset letter-modal__fields" data-letter-fields disabled>
+                <legend class="fieldset__legend" data-letter-legend>Benefícios</legend>
+                <div class="fieldset__body">
+                    <p class="field__hint">
+                        Os itens saem na carta na ordem em que forem marcados, unidos por "+".
+                    </p>
+
+                    <ol class="letter-options" data-letter-options>
+                        <!-- PREENCHIDO VIA JS -->
+                    </ol>
+
+                    <p class="field__hint" data-letter-retired hidden></p>
+                </div>
+            </fieldset>
+
+            <div class="field">
+                <label class="field__label" for="carta-complemento">
+                    Complemento <span class="field__optional">(opcional)</span>
+                </label>
+                <textarea class="textarea letter-modal__complement" id="carta-complemento" rows="2"
+                          maxlength="300" data-letter-complement></textarea>
+                <p class="field__hint tabular" data-letter-complement-count></p>
+            </div>
+
+            <section class="letter-preview" aria-labelledby="titulo-previa-carta">
+                <h3 class="letter-preview__title" id="titulo-previa-carta">Como sai na carta</h3>
+                <p class="letter-preview__text" data-letter-preview></p>
+                <p class="letter-preview__note" data-letter-preview-note hidden></p>
+            </section>
+        </div>
+
+        <div class="modal__footer">
+            <!-- Com o <dialog> aberto o toast fica atrás dele: recusa e confirmação
+                 aparecem aqui no rodapé. -->
+            <p class="field__error modal__error is-hidden" data-letter-error></p>
+            <p class="letter-modal__status is-hidden" data-letter-status role="status"></p>
+
+            <button type="button" class="btn btn--secondary" data-modal-close>Fechar</button>
+            <button type="button" class="btn btn--secondary" data-letter-pdf disabled>Baixar PDF</button>
+            <button type="submit" class="btn btn--primary" data-letter-save>Salvar</button>
+        </div>
+    </form>
+</dialog>
 
 <!-- Shell (sidebar, dropdown e usuário logado), comum a todas as telas. -->
 <script type="module" th:src="@{/js/pages/shell.js}"></script>

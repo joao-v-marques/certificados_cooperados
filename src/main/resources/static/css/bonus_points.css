@@ -368,3 +368,168 @@
     flex-basis: 100%;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Cartas do ano
+
+   A contagem fica colada ao botão do zip: é ela que diz que o lote cobre só
+   quem já teve os benefícios preenchidos.
+   -------------------------------------------------------------------------- */
+
+.letters-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  flex-wrap: wrap;
+}
+
+.letters-actions__count {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text-muted);
+}
+
+/* Botão e marca de pendente lado a lado, sem quebrar a linha da matriz */
+.matrix__letter-content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Modal da carta
+
+   Painel em coluna como o da lista de presença: cabeçalho e rodapé fixos, e o
+   corpo rola quando o catálogo cresce.
+   -------------------------------------------------------------------------- */
+
+.letter-modal {
+  width: min(680px, calc(100vw - var(--space-32)));
+}
+
+.letter-modal__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.letter-modal__body {
+  gap: var(--space-24);
+  min-height: 0;
+}
+
+.letter-modal__complement {
+  resize: vertical;
+}
+
+/* Confirmação de salvamento no rodapé, no lugar que a recusa ocuparia */
+.letter-modal__status {
+  margin: 0 auto 0 0;
+  align-self: center;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-success-text);
+}
+
+.letter-options {
+  list-style: none;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.letter-options__empty {
+  padding: var(--space-16);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text-muted);
+}
+
+/* Posição na frase | opção | quantidade. A coluna da posição tem largura fixa
+   para as opções não pularem de lugar quando a numeração aparece. */
+.letter-option {
+  display: grid;
+  grid-template-columns: var(--space-32) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-48);
+  padding: var(--space-4) var(--space-16) var(--space-4) var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.letter-option:last-child {
+  border-bottom: none;
+}
+
+.letter-option.is-selected {
+  background-color: var(--color-primary-subtle);
+}
+
+.letter-option__order {
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-primary-text);
+}
+
+.letter-option__check {
+  align-items: center;
+}
+
+.letter-option__quantity[hidden] {
+  display: none;
+}
+
+.letter-option__input {
+  width: 96px;
+}
+
+/* A frase como sai no PDF: fundo rebaixado para ler como "documento", e não
+   como mais um campo editável. */
+.letter-preview {
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface-sunken);
+}
+
+.letter-preview__title {
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--color-text-muted);
+}
+
+.letter-preview__text {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-text-strong);
+}
+
+.letter-preview__text.is-empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.letter-preview__note {
+  margin: var(--space-8) 0 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--color-warning-text);
+}
+
+.letter-preview__note[hidden],
+.letter-modal [data-letter-retired][hidden] {
+  display: none;
+}
