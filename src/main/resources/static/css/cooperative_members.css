@@ -202,9 +202,17 @@
   min-width: 840px;
 }
 
-/* O título da coluna acompanha o botão, que fica encostado à direita. */
+/* Coluna de ações do tamanho exato dos botões (o width: 1% com nowrap faz
+   a coluna encolher até o conteúdo), com título e botões começando na mesma
+   linha vertical. Encostados à direita, o "Editar" mudaria de lugar a cada
+   linha conforme a largura do botão ao lado, e o título ficaria solto. */
 .members-table__actions-head {
-  text-align: right;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.members-table .table__actions {
+  text-align: left;
 }
 
 /* Botões com texto, e não só ícone: "Editar" e "Desativar" escritos
@@ -213,6 +221,21 @@
 .members-table__edit,
 .members-table__status {
   height: 32px;
+}
+
+/* "Desativar" e "Reativar" ocupam a mesma largura: o rótulo reserva o
+   espaço da outra palavra numa camada invisível empilhada no mesmo lugar, e
+   assim o botão de situação fica do mesmo tamanho em toda linha, sem número
+   mágico de largura. visibility: hidden também tira a reserva do leitor de
+   tela. */
+.members-table__status-label {
+  display: inline-grid;
+}
+
+.members-table__status-label::after {
+  content: attr(data-reserve);
+  grid-area: 1 / 1;
+  visibility: hidden;
 }
 
 /* Os dois botões da linha são parentes: mais perto um do outro que do resto. */

@@ -480,6 +480,7 @@ async function populateCooperativeMembersTable() {
             // O botão de situação faz o contrário do estado atual.
             const statusModifier = isActive ? "deactivate" : "reactivate";
             const statusVerb = isActive ? "Desativar" : "Reativar";
+            const otherVerb = isActive ? "Reativar" : "Desativar";
 
             const trCooperativeMembers = document.createElement("tr");
 
@@ -505,7 +506,8 @@ async function populateCooperativeMembersTable() {
                             class="btn btn--secondary members-table__status members-table__status--${statusModifier}"
                             data-status-member="${cooperativeMember.id}" aria-haspopup="dialog">
                         ${isActive ? DEACTIVATE_ICON : REACTIVATE_ICON}
-                        ${statusVerb}<span class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
+                        <span class="members-table__status-label" data-reserve="${otherVerb}">${statusVerb}</span><span
+                            class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
                     </button>
                 </td>
             `;
