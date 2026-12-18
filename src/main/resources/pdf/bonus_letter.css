@@ -1,0 +1,263 @@
+/*
+  bonus_letter.css — aparência da carta de pontuação premiada em PDF.
+
+  Exceção à regra "nenhum hexadecimal fora de tokens.css": o OpenHTMLtoPDF não entende
+  var(--...), então este arquivo usa valores literais. Ele só vale para o PDF; a tela
+  continua consumindo os tokens.
+
+  Medidas em mm/pt, que é a unidade do papel. As cores das faixas aproximam as cores
+  padrão do Word usadas no modelo.
+*/
+
+@page {
+    size: A4;
+    /* Topo e base reservam o espaço do timbrado; as laterais seguem o modelo em Word */
+    margin: 36mm 10mm 26mm 10mm;
+
+    @top-center {
+        content: element(header);
+        vertical-align: bottom;
+        padding-bottom: 3mm;
+    }
+
+    @bottom-center {
+        content: element(footer);
+        vertical-align: top;
+        padding-top: 1mm;
+    }
+}
+
+/* Elementos repetidos em toda página, saindo do fluxo do corpo */
+.page-header {
+    position: running(header);
+}
+
+.page-footer {
+    position: running(footer);
+}
+
+.page-header img,
+.page-footer img {
+    width: 190mm;
+}
+
+body {
+    margin: 0;
+    font-family: 'Carlito', sans-serif;
+    font-size: 11pt;
+    line-height: 1.35;
+    color: #000000;
+}
+
+p {
+    margin: 0 0 2.5mm;
+}
+
+/* =========================================================================
+   Página 1
+   ========================================================================= */
+
+.program {
+    text-align: center;
+    margin: 0 0 6mm;
+}
+
+.program img {
+    width: 33mm;
+}
+
+.greeting {
+    margin-bottom: 2mm;
+}
+
+.intro {
+    margin-top: 4mm;
+    margin-bottom: 3mm;
+}
+
+/* Tabela de pontuação: Arial no modelo, Liberation Sans (mesma métrica) aqui */
+.score {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-family: 'Liberation Sans', sans-serif;
+    font-size: 8pt;
+    -fs-table-paginate: paginate;
+}
+
+.score__points-col {
+    width: 9mm;
+}
+
+.score__total-col {
+    width: 12mm;
+}
+
+.score__percent-col {
+    width: 20mm;
+}
+
+.score__max-col {
+    width: 12mm;
+}
+
+.score th,
+.score td {
+    border: 0.3mm solid #9e9e9e;
+    padding: 0.8mm 1mm;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.score th {
+    font-weight: 700;
+}
+
+.score__corner {
+    border-top: none;
+}
+
+/* Cabeçalho rotacionado: a célula tem altura fixa e o texto gira em torno do canto de cima,
+   descendo depois a altura da célula. A caixa do div é a célula "deitada": a largura dele
+   vira a altura visível e a altura vira a largura da coluna. */
+/* th.score__rotated, e não só a classe: precisa vencer o vertical-align do ".score th" */
+.score th.score__rotated {
+    height: 52mm;
+    padding: 0;
+    vertical-align: top;
+}
+
+.score__rotated-text {
+    width: 51mm;
+    height: 8.6mm;
+    padding: 0.5mm 1mm;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+    font-size: 7pt;
+    line-height: 1.15;
+    transform-origin: 0 0;
+    transform: translate(0, 51.5mm) rotate(-90deg);
+}
+
+.score__max-row th,
+.score__label-row th {
+    font-size: 8pt;
+}
+
+.score__member-row td {
+    font-size: 9pt;
+}
+
+.score__member-name {
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.score__member-row td.score__member-name {
+    text-align: left;
+}
+
+/* =========================================================================
+   Faixas: fundo do percentual e quadrados da legenda
+   ========================================================================= */
+
+.band-1 {
+    background-color: #000000;
+    color: #ffffff;
+}
+
+.band-2 {
+    background-color: #7030a0;
+    color: #ffffff;
+}
+
+.band-3 {
+    background-color: #ff0000;
+    color: #ffffff;
+}
+
+.band-4 {
+    background-color: #ffff00;
+    color: #000000;
+}
+
+.band-5 {
+    background-color: #00b050;
+    color: #000000;
+}
+
+.legend-title {
+    margin-top: 4mm;
+    text-align: center;
+    text-decoration: underline;
+}
+
+.legend {
+    width: 75mm;
+    margin: 0 auto 5mm;
+    border-collapse: collapse;
+    font-size: 9pt;
+    line-height: 1.25;
+}
+
+.legend td {
+    border: 0.3mm solid #7f7f7f;
+    padding: 1mm 1.5mm 1.5mm;
+}
+
+.legend__swatch {
+    display: inline-block;
+    width: 7mm;
+    height: 3.5mm;
+    margin-right: 2mm;
+    border: 0.2mm solid #000000;
+    vertical-align: middle;
+}
+
+.benefits {
+    text-indent: 12mm;
+    line-height: 1.6;
+    text-align: justify;
+}
+
+/* =========================================================================
+   Página 2: regimento e assinatura
+   ========================================================================= */
+
+.rules {
+    page-break-before: always;
+    font-size: 10.5pt;
+    text-align: justify;
+}
+
+.rules p {
+    margin-bottom: 2.6mm;
+}
+
+.rules__title {
+    margin-top: 6mm;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.rules__heading {
+    margin-top: 3mm;
+    font-weight: 700;
+}
+
+/* O bloco inteiro desce para a página seguinte se não couber: a assinatura nunca fica
+   separada do texto nem invade o rodapé, que mora na margem do @page */
+.closing {
+    page-break-inside: avoid;
+    margin-top: 3mm;
+}
+
+.closing__text {
+    text-indent: 12mm;
+}
+
+.closing__signature {
+    margin: 4mm 0 0;
+    font-weight: 700;
+}

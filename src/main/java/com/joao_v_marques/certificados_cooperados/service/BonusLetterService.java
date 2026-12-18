@@ -6,6 +6,7 @@ import com.joao_v_marques.certificados_cooperados.dto.BonusLetterItemResponse;
 import com.joao_v_marques.certificados_cooperados.dto.BonusLetterRequest;
 import com.joao_v_marques.certificados_cooperados.dto.BonusLetterResponse;
 import com.joao_v_marques.certificados_cooperados.dto.BonusLetterSummaryResponse;
+import com.joao_v_marques.certificados_cooperados.dto.BonusPointsReportResponse;
 import com.joao_v_marques.certificados_cooperados.entity.BenefitOption;
 import com.joao_v_marques.certificados_cooperados.entity.BonusLetter;
 import com.joao_v_marques.certificados_cooperados.entity.BonusLetterItem;
@@ -37,15 +38,46 @@ public class BonusLetterService {
     private final BenefitOptionRepository benefitOptionRepository;
     private final CooperativeMemberRepository cooperativeMemberRepository;
     private final UserRepository userRepository;
+    private final BonusPointsService bonusPointsService;
 
     public BonusLetterService(BonusLetterRepository bonusLetterRepository,
                               BenefitOptionRepository benefitOptionRepository,
                               CooperativeMemberRepository cooperativeMemberRepository,
-                              UserRepository userRepository) {
+                              UserRepository userRepository,
+                              BonusPointsService bonusPointsService) {
         this.bonusLetterRepository = bonusLetterRepository;
         this.benefitOptionRepository = benefitOptionRepository;
         this.cooperativeMemberRepository = cooperativeMemberRepository;
         this.userRepository = userRepository;
+        this.bonusPointsService = bonusPointsService;
+    }
+
+    // A parte manual de uma carta, já pronta para o PDF
+    public record LetterContent(Integer memberId, String benefitsSentence) {
+    }
+
+    // Tudo o que o PDF precisa do banco: a matriz do ano e as cartas salvas
+    public record PdfData(BonusPointsReportResponse report, List<LetterContent> letters) {
+    }
+
+    // Leitura do PDF numa transação só, devolvendo DTOs: a renderização acontece depois, fora
+    // dela, para não segurar conexão do pool enquanto o lote inteiro é gerado.
+    // memberId nulo traz as cartas do ano todo, numa consulta só (nunca uma por cooperado).
+    @Transactional(readOnly = true)
+    public PdfData loadPdfData(int year, Integer memberId) {
+
+        // Os números vêm sempre da matriz: a carta nunca recalcula pontuação
+        BonusPointsReportResponse report = bonusPointsService.findReport(year);
+
+        List<BonusLetter> letters = (memberId != null)
+                ? bonusLetterRepository.findWithItemsByMemberAndYear(memberId, year).stream().toList()
+                : bonusLetterRepository.findAllWithItemsByYear(year);
+
+        List<LetterContent> contents = letters.stream()
+                .map(letter -> new LetterContent(letter.getCooperativeMember().getId(), sentenceOf(letter)))
+                .toList();
+
+        return new PdfData(report, contents);
     }
 
     @Transactional(readOnly = true)

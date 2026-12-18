@@ -5,12 +5,16 @@ import com.joao_v_marques.certificados_cooperados.dto.BonusLetterResponse;
 import com.joao_v_marques.certificados_cooperados.dto.BonusLetterSummaryResponse;
 import com.joao_v_marques.certificados_cooperados.security.UserPrincipal;
 import com.joao_v_marques.certificados_cooperados.service.BonusLetterService;
+import com.joao_v_marques.certificados_cooperados.service.pdf.BonusLetterPdfService;
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Year;
 import java.util.List;
 
@@ -19,9 +23,12 @@ import java.util.List;
 public class BonusLetterController {
 
     private final BonusLetterService bonusLetterService;
+    private final BonusLetterPdfService bonusLetterPdfService;
 
-    public BonusLetterController(BonusLetterService bonusLetterService) {
+    public BonusLetterController(BonusLetterService bonusLetterService,
+                                 BonusLetterPdfService bonusLetterPdfService) {
         this.bonusLetterService = bonusLetterService;
+        this.bonusLetterPdfService = bonusLetterPdfService;
     }
 
     // Quem já tem carta salva no ano. Sem year assume o ano corrente, como a matriz
@@ -50,5 +57,22 @@ public class BonusLetterController {
                                                     @AuthenticationPrincipal UserPrincipal currentUser) {
 
         return ResponseEntity.ok(bonusLetterService.save(year, memberId, request, currentUser.getId()));
+    }
+
+    // Sem produces = application/pdf de propósito: com ele um 400 não consegue sair como ApiError
+    // em JSON e vira 500. O PDF é gerado inteiro antes de responder pelo mesmo motivo.
+    @GetMapping("/{year}/members/{memberId}/pdf")
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable int year, @PathVariable Integer memberId) {
+
+        BonusLetterPdfService.PdfFile pdf = bonusLetterPdfService.renderOne(year, memberId);
+
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(pdf.filename(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf.content());
     }
 }

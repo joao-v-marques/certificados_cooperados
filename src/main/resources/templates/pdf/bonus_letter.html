@@ -1,0 +1,148 @@
+<!doctype html>
+<!--
+  pdf/bonus_letter.html — carta de pontuação premiada, convertida em PDF pelo PdfRenderer.
+
+  Não é página: o ViewConfig não registra rota para ela. Os caminhos relativos (CSS,
+  imagens) resolvem a partir de resources/pdf/.
+
+  O template só posiciona. Números, limites das faixas e a frase de benefícios chegam
+  prontos no BonusLetterView; aqui ficam apenas os textos fixos do modelo em Word e,
+  no CSS, as cores das faixas.
+-->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Carta de pontuação premiada</title>
+    <link rel="stylesheet" href="bonus_letter.css">
+</head>
+<body th:with="l=${letter}">
+
+<!-- Cabeçalho e rodapé institucionais: repetidos em toda página pelas margens do @page -->
+<div class="page-header"><img src="assets/header.png" alt="Unimed São Sebastião do Paraíso"></div>
+<div class="page-footer"><img src="assets/footer.png" alt="unimedssp.coop.br"></div>
+
+<!-- =======================================================================
+     Página 1: pontuação do ano-base
+     ======================================================================= -->
+<div class="program"><img src="assets/program.png" alt="Programa Relacionamento com o cooperado"></div>
+
+<p class="greeting">Caro(a) Cooperado(a)</p>
+<p class="greeting" th:text="|${l.salutation} ${l.memberName},|">Dr(a). Nome do Cooperado,</p>
+
+<p class="intro" th:text="|O Setor de Relacionamento ao Cooperado informa sua pontuação no ano de ${l.baseYear}:|">
+    O Setor de Relacionamento ao Cooperado informa sua pontuação no ano de 2025:
+</p>
+
+<!-- Larguras pelo colgroup: no table-layout fixed é ele que manda, e não o texto rotacionado -->
+<table class="score">
+    <colgroup>
+        <col class="score__name-col">
+        <col class="score__points-col" th:each="column : ${l.columns}">
+        <col class="score__total-col">
+        <col class="score__percent-col">
+        <col class="score__max-col">
+    </colgroup>
+    <thead>
+        <tr>
+            <th class="score__corner"></th>
+            <th class="score__rotated" th:each="column : ${l.columns}">
+                <div class="score__rotated-text" th:text="${column.title}">Evento - 01/01</div>
+            </th>
+            <th class="score__corner"></th>
+            <th class="score__corner"></th>
+            <th class="score__corner"></th>
+        </tr>
+        <tr class="score__max-row">
+            <th>Pontuação</th>
+            <th th:each="column : ${l.columns}" th:text="${column.maxPoints}">25</th>
+            <th>total</th>
+            <th>%</th>
+            <th>máx</th>
+        </tr>
+        <tr class="score__label-row">
+            <th>COOPERADO(A)</th>
+            <th th:each="column : ${l.columns}"></th>
+            <th></th>
+            <th></th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="score__member-row">
+            <td class="score__member-name" th:text="${l.memberName}">Nome do Cooperado</td>
+            <td th:each="column : ${l.columns}" th:text="${column.points}">25</td>
+            <td th:text="${l.totalPoints}">120</td>
+            <!-- O fundo é a faixa do cooperado, a mesma cor do quadrado da legenda -->
+            <td th:class="|score__percent band-${l.band}|" th:text="|${l.percentage}%|">83%</td>
+            <td th:text="${l.maxPossiblePoints}">145</td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="legend-title">Legenda:</p>
+
+<table class="legend">
+    <tr th:each="item : ${l.legend}">
+        <td>
+            <span th:class="|legend__swatch band-${item.band}|"></span>
+            <span th:text="|(${item.lowerBoundPercent} a ${item.upperBoundPercent}%) = |">(0 a 20%) = </span>
+            <th:block th:switch="${item.band}">
+                <span th:case="1">Faixa preta: benefícios descritos no regimento interno da cooperativa.</span>
+                <span th:case="2">Faixa roxa: benefícios descritos no regimento interno da cooperativa.</span>
+                <span th:case="3">Faixa vermelha: adicional de Anuidade da Especialidade.</span>
+                <span th:case="4">Faixa amarela: adicionais de 05 dias de férias extras + Anuidade da Especialidade.</span>
+                <span th:case="5">Faixa verde: adicionais de 05 dias de férias extras + Anuidade da Especialidade
+                    + pagamento de 2 consultas por reunião que participou ao longo do ano.</span>
+            </th:block>
+        </td>
+    </tr>
+</table>
+
+<p class="benefits">
+    <span th:text="|Seus benefícios para o ano de ${l.benefitsYear} serão:|">Seus benefícios para o ano de 2026 serão:</span>
+    <span th:text="${l.benefitsSentence}">15 dias de férias + Anuidade da Especialidade</span>
+</p>
+
+<!-- =======================================================================
+     Página 2: benefícios do regimento (texto fixo do modelo)
+     ======================================================================= -->
+<div class="rules">
+    <p class="rules__title">Benefícios que constam no regimento:</p>
+
+    <p class="rules__heading">No ato de Cooperativação:</p>
+    <p>a) Subsídio em parte das mensalidades do Plano de Saúde Unimed, cujo regulamento encontra-se em
+        documento à parte e aprovado em Assembleia Extraordinária realizada no dia 22 de junho de 2015.</p>
+    <p>b) O Cooperado que atender as condições Estatutárias que o inclua na categoria de Cooperado
+        Benemérito, terá, extensivo ao seu cônjuge, o direito ao Plano de Saúde Unimed, na mesma modalidade
+        oferecida aos demais cooperados e seus cônjuges.</p>
+
+    <p class="rules__heading">Após 01 (um) ano de produção pela cooperativa:</p>
+    <p>a) SERIT (Seguro por Incapacidade Temporária de Serviços), pagamento integral dos prêmios mensais,
+        mais 50% (cinqüenta por cento) dos prêmios mensais de outro SERIT;</p>
+    <p>b) Seguro de Vida em Grupo, com pagamento integral dos prêmios mensais;</p>
+    <p>c) Prêmio de 10 dias de produção sobre a média do ano anterior, não cumulativo, podendo ser recebido
+        em, no máximo, 2 períodos não-sequenciais e em dias úteis, ou num único período;</p>
+    <p>d) Pagamento do ISSQN do Cooperado;</p>
+    <p>e) Pagamento da anuidade do CRM-MG do Cooperado;</p>
+    <p>f) Pagamento da inscrição de congressos por ano vigente no valor máximo de 1.200 (um mil e duzentos) CHs;</p>
+    <p>g) Subsídios em cursos de pós-graduação, treinamentos, seminários, encontros técnicos, workshops,
+        Master in Business Administration – MBA e curso de graduação no Brasil relacionado aos assuntos
+        administrativos da Unimed seguirão o regramento especifico contido no Regulamento da FATES aprovado
+        em Assembleia Extraordinária</p>
+
+    <p class="rules__heading">Após 05 (cinco) anos de produção pela cooperativa:</p>
+    <p>a) Plano de Previdência Privada, seguindo o regramento especifico contido no Regulamento</p>
+    <p>b) Plano de Previdência Privada aprovado em Assembleia Extraordinária</p>
+
+    <!-- Fecho e assinatura juntos: nunca separados por quebra de página nem por cima do rodapé -->
+    <div class="closing">
+        <p class="closing__text">Informamos que teremos as reuniões mensais da Unimed Sete e Meia, na qual
+            continuaremos abordando diferentes temas. Sua presença é muito importante para toda a nossa Cooperativa.</p>
+        <p class="closing__text">Saudações Cooperativistas!</p>
+        <p class="closing__signature">Setor de Relacionamento ao Cooperado - Unimed São Sebastião do Paraíso</p>
+        <p class="closing__signature">Diretoria da Unimed São Sebastião do Paraíso</p>
+    </div>
+</div>
+
+</body>
+</html>

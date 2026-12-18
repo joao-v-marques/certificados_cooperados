@@ -14,6 +14,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +38,10 @@ public class PdfRenderer {
             new FontFile("fonts/LiberationSans-Regular.ttf", "Liberation Sans", 400),
             new FontFile("fonts/LiberationSans-Bold.ttf", "Liberation Sans", 700)
     );
+
+    // Tags da tabela de substituição de glifos: a original e a que o PDFBox não reconhece
+    private static final int GSUB_TAG = tagOf("GSUB");
+    private static final int DISABLED_GSUB_TAG = tagOf("xSUB");
 
     private final ITemplateEngine templateEngine;
 
@@ -84,11 +90,36 @@ public class PdfRenderer {
 
     private static LoadedFont load(FontFile font) {
         try (InputStream input = new ClassPathResource(RESOURCE_ROOT + font.path()).getInputStream()) {
-            return new LoadedFont(font.family(), font.weight(), input.readAllBytes());
+            return new LoadedFont(font.family(), font.weight(), withoutLigatures(input.readAllBytes()));
         } catch (IOException ex) {
             // Falha no boot, e não na primeira carta: fonte faltando é erro de empacotamento
             throw new UncheckedIOException("Fonte do PDF não encontrada: " + font.path(), ex);
         }
+    }
+
+    // O PDFBox 3 aplica as ligaduras da tabela GSUB ("ti", "tti", "fí") e não mapeia o glifo
+    // de volta para as letras: o texto do PDF sai certo no papel, mas copiar ou pesquisar
+    // "Guttierrez" e "benefícios" falha. Renomear a tabela na cópia em memória faz o PDFBox
+    // ignorá-la; o arquivo da fonte não muda, e o subconjunto embutido no PDF já não leva GSUB.
+    private static byte[] withoutLigatures(byte[] font) {
+        ByteBuffer buffer = ByteBuffer.wrap(font);
+
+        int tableCount = Short.toUnsignedInt(buffer.getShort(4));
+
+        // Diretório de tabelas do TrueType: começa no byte 12, 16 bytes por tabela, tag nos 4 primeiros
+        for (int i = 0; i < tableCount; i++) {
+            int tagOffset = 12 + i * 16;
+
+            if (buffer.getInt(tagOffset) == GSUB_TAG) {
+                buffer.putInt(tagOffset, DISABLED_GSUB_TAG);
+            }
+        }
+
+        return font;
+    }
+
+    private static int tagOf(String tag) {
+        return ByteBuffer.wrap(tag.getBytes(StandardCharsets.US_ASCII)).getInt();
     }
 
     private record FontFile(String path, String family, int weight) {
