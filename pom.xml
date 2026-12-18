@@ -115,6 +115,18 @@
 			<version>0.12.6</version>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Geração de PDF a partir de HTML: fork mantido do OpenHTMLtoPDF (LGPL), sobre o PDFBox -->
+		<dependency>
+			<groupId>io.github.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.2.9</version>
+		</dependency>
+		<!-- Parser de HTML tolerante: o template não precisa ser XHTML estrito para virar PDF -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>1.24.1</version>
+		</dependency>
 	</dependencies>
 
 	<build>
