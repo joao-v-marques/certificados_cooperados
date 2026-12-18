@@ -1,5 +1,6 @@
 /**
- * Shell das telas autenticadas: sidebar, dropdown da conta e usuário logado.
+ * Shell das telas autenticadas: sidebar, dropdown da conta, usuário logado e o
+ * comportamento comum dos modais.
  *
  * Carregado por toda página que tem topbar, antes do script próprio dela — é o
  * que evita repetir sidebar e menu de conta em cada arquivo.
@@ -8,6 +9,7 @@
 import { initLogout } from '../auth/logout.js';
 import { roleLabel } from '../utils/roles.js';
 import { initThemeToggle } from '../utils/theme.js';
+import { initModals } from '../utils/modal.js';
 
 /** Espelha o breakpoint do CSS: abaixo disso a sidebar vira overlay. */
 const BREAKPOINT_OVERLAY = 1024;
@@ -315,6 +317,10 @@ initNavGroups();
 initCurrentUser();
 initLogout();
 initThemeToggle();
+
+// Scroll travado e clique no fundo valem para todo <dialog class="modal">
+// de todas as telas; cada página só abre e fecha os seus.
+initModals();
 
 // Esc fecha a camada mais alta: o dropdown antes da sidebar, para que fechar
 // o menu da conta não feche junto a navegação em overlay.

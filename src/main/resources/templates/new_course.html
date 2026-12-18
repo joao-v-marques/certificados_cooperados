@@ -549,8 +549,8 @@
 
          Abre sozinho toda vez que a página carrega (quem chama o showModal é o
          js/pages/new_course.js) e só sai pelo botão "Eu concordo": não tem
-         botão de fechar no cabeçalho, o clique no fundo não fecha <dialog>
-         nativo e o Esc é barrado no JS.
+         botão de fechar no cabeçalho, e o Esc é barrado no JS — com ele o
+         clique no fundo, que passa pelo mesmo evento (js/utils/modal.js).
 
          Nasce aberto no HTML? Não: o atributo `open` deixaria o diálogo em
          linha, sem fundo escurecido e sem prender o foco. Só o showModal() dá

@@ -385,9 +385,10 @@ async function handleSubmit(event) {
  * colaborador.
  *
  * O <dialog> nativo já escurece o fundo, prende o foco e torna o resto da tela
- * inerte. Falta só fechar as duas saídas que ele oferece de graça: o Esc, aqui
- * cancelado, e o botão de fechar do cabeçalho, que este modal não tem. Clique
- * no fundo não fecha <dialog> sem JS, então não há o que barrar.
+ * inerte. Falta só fechar as saídas que sobram: o Esc, aqui cancelado, e o
+ * botão de fechar do cabeçalho, que este modal não tem. O clique no fundo
+ * passa pelo mesmo "cancel" do Esc (ver utils/modal.js), então barrar um
+ * barra o outro.
  */
 function initResponsibilityNotice() {
     const modal = document.querySelector("[data-responsibility-modal]");

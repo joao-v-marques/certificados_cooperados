@@ -559,8 +559,9 @@
 
      Mesmo comportamento do lançamento de curso e de ocorrência: abre sozinho
      na carga (quem chama o showModal é o js/pages/satisfaction_surveys.js) e
-     só sai pelo botão "Eu concordo" — não há botão de fechar, o clique no
-     fundo não fecha <dialog> nativo e o Esc é barrado no JS.
+     só sai pelo botão "Eu concordo" — não há botão de fechar, e o Esc é
+     barrado no JS, com ele o clique no fundo, que passa pelo mesmo evento
+     (js/utils/modal.js).
      ================================================================== -->
 <dialog class="modal modal--notice" data-responsibility-modal
         aria-labelledby="titulo-aviso-responsabilidade">

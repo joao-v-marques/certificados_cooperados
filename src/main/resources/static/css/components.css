@@ -1580,6 +1580,14 @@ button.input-wrap__affix[aria-pressed="true"] {
   background-color: var(--color-overlay);
 }
 
+/* Página travada atrás do modal aberto. A classe e a variável vêm de
+   js/utils/modal.js: a largura da barra de rolagem que some é devolvida como
+   padding, para o conteúdo atrás do fundo não pular para o lado. */
+html.is-modal-open {
+  overflow: hidden;
+  padding-inline-end: var(--scroll-lock-gutter, 0px);
+}
+
 /* Aviso que exige aceite: painel estreito, texto corrido e uma ação só. Não
    tem botão de fechar no cabeçalho de propósito — a única saída é o botão do
    rodapé, e o Esc é barrado no JS da página. */
