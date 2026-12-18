@@ -39,7 +39,7 @@ public class CooperativeMember {
     @Column(name = "admission_date")
     private LocalDate admissionDate;
 
-    // Preenchida pelo service ao finalizar o cooperado, junto com isActive = false; nunca vem do request
+    // Gravada pelo service na desativação, junto com isActive = false, e limpa na reativação; nunca vem do cadastro nem da edição
     @Column(name = "exclusion_date")
     private LocalDate exclusionDate;
 

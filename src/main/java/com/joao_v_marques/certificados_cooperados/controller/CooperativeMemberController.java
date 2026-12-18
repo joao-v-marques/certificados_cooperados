@@ -1,5 +1,6 @@
 package com.joao_v_marques.certificados_cooperados.controller;
 
+import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberDeactivateRequest;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberRequest;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberResponse;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberYearDetailResponse;
@@ -101,5 +102,24 @@ public class CooperativeMemberController {
         CooperativeMemberResponse updated = cooperativeMemberService.update(id, request);
 
         return ResponseEntity.ok().body(updated);
+    }
+
+    // PATCH para desativar um cooperado (soft delete); a rota define a ação e o body traz só a data de exclusão
+    @PatchMapping(value = "/{id}/deactivate", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<CooperativeMemberResponse> deactivate(@PathVariable Integer id,
+                                                                @Valid @RequestBody CooperativeMemberDeactivateRequest request) {
+
+        CooperativeMemberResponse deactivated = cooperativeMemberService.deactivate(id, request);
+
+        return ResponseEntity.ok().body(deactivated);
+    }
+
+    // PATCH para reativar um cooperado, sem body
+    @PatchMapping("/{id}/reactivate")
+    public ResponseEntity<CooperativeMemberResponse> reactivate(@PathVariable Integer id) {
+
+        CooperativeMemberResponse reactivated = cooperativeMemberService.reactivate(id);
+
+        return ResponseEntity.ok().body(reactivated);
     }
 }

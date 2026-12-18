@@ -1,6 +1,7 @@
 package com.joao_v_marques.certificados_cooperados.service;
 
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberCourseResponse;
+import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberDeactivateRequest;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberRequest;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberResponse;
 import com.joao_v_marques.certificados_cooperados.dto.CooperativeMemberYearDetailResponse;
@@ -232,7 +233,7 @@ public class CooperativeMemberService {
         cooperativeMember.setAdmissionDate(request.admissionDate());
         cooperativeMember.setPcd(Boolean.TRUE.equals(request.isPcd()));
         cooperativeMember.setRace(request.race());
-        // exclusionDate fica nula: cooperado nasce ativo e só ganha a data ao ser finalizado
+        // exclusionDate fica nula: cooperado nasce ativo e só ganha a data ao ser desativado
 
         CooperativeMember saved = cooperativeMemberRepository.save(cooperativeMember);
 
@@ -265,7 +266,7 @@ public class CooperativeMemberService {
             throw new IllegalArgumentException("A data de admissão precisa ser posterior à data de nascimento.");
         }
 
-        // Só acontece no update: cooperado finalizado já tem exclusionDate gravada.
+        // Só acontece no update: cooperado desativado já tem exclusionDate gravada.
         // O banco também barra (V10), mas lá a recusa viraria um 409 genérico.
         LocalDate exclusionDate = cooperativeMember.getExclusionDate();
         if (exclusionDate != null && request.admissionDate().isAfter(exclusionDate)) {
@@ -279,6 +280,49 @@ public class CooperativeMemberService {
         cooperativeMember.setAdmissionDate(request.admissionDate());
         cooperativeMember.setPcd(Boolean.TRUE.equals(request.isPcd()));
         cooperativeMember.setRace(request.race());
+
+        return toResponse(cooperativeMember);
+    }
+
+    // PATCH para desativar um cooperado (soft delete), gravando a data de exclusão informada
+    @Transactional
+    public CooperativeMemberResponse deactivate(Integer id, CooperativeMemberDeactivateRequest request) {
+
+        CooperativeMember cooperativeMember = cooperativeMemberRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("O cooperado com esse ID não existe."));
+
+        // Recusa em vez de repetir: uma segunda desativação sobrescreveria a data de exclusão original
+        if (!cooperativeMember.isActive()) {
+            throw new IllegalArgumentException("O cooperado já está inativo.");
+        }
+
+        // Admissão pode ser nula em cadastro antigo; aí não há com o que comparar.
+        // O banco também barra (V10), mas lá a recusa viraria um 409 genérico.
+        LocalDate admissionDate = cooperativeMember.getAdmissionDate();
+        if (admissionDate != null && request.exclusionDate().isBefore(admissionDate)) {
+            throw new IllegalArgumentException("A data de exclusão não pode ser anterior à data de admissão do cooperado.");
+        }
+
+        cooperativeMember.setActive(false);
+        cooperativeMember.setExclusionDate(request.exclusionDate());
+
+        return toResponse(cooperativeMember);
+    }
+
+    // PATCH para reativar um cooperado
+    @Transactional
+    public CooperativeMemberResponse reactivate(Integer id) {
+
+        CooperativeMember cooperativeMember = cooperativeMemberRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("O cooperado com esse ID não existe."));
+
+        if (cooperativeMember.isActive()) {
+            throw new IllegalArgumentException("O cooperado já está ativo.");
+        }
+
+        // A data de exclusão precisa sair junto: o banco não aceita cooperado ativo com ela (V10)
+        cooperativeMember.setActive(true);
+        cooperativeMember.setExclusionDate(null);
 
         return toResponse(cooperativeMember);
     }

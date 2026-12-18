@@ -38,5 +38,5 @@ public record CooperativeMemberRequest(
         @NotNull(message = "Selecione a raça/cor do cooperado")
         Race race
 
-        // exclusionDate não entra aqui de propósito: só o service grava, ao finalizar o cooperado
+        // exclusionDate não entra aqui de propósito: vem só na desativação (CooperativeMemberDeactivateRequest)
 )  {}
