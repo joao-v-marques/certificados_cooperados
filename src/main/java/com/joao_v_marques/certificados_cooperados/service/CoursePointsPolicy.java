@@ -25,6 +25,11 @@ public final class CoursePointsPolicy {
         return POINTS_LONG_COURSE;
     }
 
+    // Na pontuação premiada os cursos valem no máximo a meta; o excedente não conta.
+    public static int cappedAtGoal(int points) {
+        return Math.min(points, ANNUAL_GOAL_POINTS);
+    }
+
     public static boolean goalReached(int points) {
         return points >= ANNUAL_GOAL_POINTS;
     }

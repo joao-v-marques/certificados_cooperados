@@ -86,13 +86,16 @@ public class BonusPointsService {
             // Sem lançamento nenhum no ano o cooperado nem aparece no mapa: entra zerado.
             YearTotals totals = totalsByMember.getOrDefault(member.getId(), YearTotals.EMPTY);
 
-            int totalPoints = totals.coursePoints + totals.bonusPoints;
+            // O teto vale sobre a soma do ano, não por curso: é a mesma meta que entra no denominador.
+            int coursePoints = CoursePointsPolicy.cappedAtGoal(totals.coursePoints);
+
+            int totalPoints = coursePoints + totals.bonusPoints;
             int percentage = PointsBandPolicy.percentageOf(totalPoints, maxPossiblePoints);
 
             members.add(new MemberBonusPointsResponse(
                     member.getId(),
                     member.getName(),
-                    totals.coursePoints,
+                    coursePoints,
                     totals.bonusPoints,
                     totalPoints,
                     percentage,
