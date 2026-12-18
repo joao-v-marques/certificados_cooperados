@@ -288,7 +288,8 @@ public class CooperativeMemberService {
     @Transactional
     public CooperativeMemberResponse deactivate(Integer id, CooperativeMemberDeactivateRequest request) {
 
-        CooperativeMember cooperativeMember = cooperativeMemberRepository.findById(id)
+        // Com trava: um segundo pedido simultâneo espera este commitar e cai no "já está inativo"
+        CooperativeMember cooperativeMember = cooperativeMemberRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("O cooperado com esse ID não existe."));
 
         // Recusa em vez de repetir: uma segunda desativação sobrescreveria a data de exclusão original
@@ -313,7 +314,8 @@ public class CooperativeMemberService {
     @Transactional
     public CooperativeMemberResponse reactivate(Integer id) {
 
-        CooperativeMember cooperativeMember = cooperativeMemberRepository.findById(id)
+        // Mesma trava da desativação, para a troca de situação nunca cruzar com outra
+        CooperativeMember cooperativeMember = cooperativeMemberRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("O cooperado com esse ID não existe."));
 
         if (cooperativeMember.isActive()) {
