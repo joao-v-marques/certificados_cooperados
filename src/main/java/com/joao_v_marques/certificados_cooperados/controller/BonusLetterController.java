@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
@@ -74,5 +75,22 @@ public class BonusLetterController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdf.content());
+    }
+
+    // Um PDF por cooperado ativo com carta salva no ano. A validação (ano, existir carta) roda
+    // aqui, antes do corpo: depois que o stream começa não dá mais para responder 400 em JSON
+    @GetMapping("/{year}/pdf")
+    public ResponseEntity<StreamingResponseBody> downloadArchive(@PathVariable int year) {
+
+        BonusLetterPdfService.LetterArchive archive = bonusLetterPdfService.prepareArchive(year);
+
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(archive.filename(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(output -> bonusLetterPdfService.writeZip(archive, output));
     }
 }
