@@ -228,14 +228,28 @@
    assim o botão de situação fica do mesmo tamanho em toda linha, sem número
    mágico de largura. visibility: hidden também tira a reserva do leitor de
    tela. */
+/* O verbo visível precisa de um elemento próprio com grid-area explícita:
+   como texto solto ele vira item anônimo, o auto-placement o empurra para a
+   segunda linha do grid e o rótulo desce para fora do eixo do ícone. */
 .members-table__status-label {
   display: inline-grid;
+  justify-items: center;
+}
+
+.members-table__status-label > span,
+.members-table__status-label::after {
+  grid-area: 1 / 1;
 }
 
 .members-table__status-label::after {
   content: attr(data-reserve);
-  grid-area: 1 / 1;
   visibility: hidden;
+}
+
+/* O ícone não cede espaço para o rótulo quando a coluna aperta. */
+.members-table__edit svg,
+.members-table__status svg {
+  flex-shrink: 0;
 }
 
 /* Os dois botões da linha são parentes: mais perto um do outro que do resto. */

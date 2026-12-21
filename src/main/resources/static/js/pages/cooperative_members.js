@@ -506,7 +506,7 @@ async function populateCooperativeMembersTable() {
                             class="btn btn--secondary members-table__status members-table__status--${statusModifier}"
                             data-status-member="${cooperativeMember.id}" aria-haspopup="dialog">
                         ${isActive ? DEACTIVATE_ICON : REACTIVATE_ICON}
-                        <span class="members-table__status-label" data-reserve="${otherVerb}">${statusVerb}</span><span
+                        <span class="members-table__status-label" data-reserve="${otherVerb}"><span>${statusVerb}</span></span><span
                             class="visually-hidden"> ${escapeHtml(cooperativeMember.name)}</span>
                     </button>
                 </td>
