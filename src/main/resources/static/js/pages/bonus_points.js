@@ -940,6 +940,12 @@ function initLetters() {
 
     // Fechar invalida qualquer resposta ainda em voo para este modal
     elements.modal.addEventListener("close", () => {
+        // Salvar refaz a linha, e o botão que abriu o modal sai da página: o
+        // <dialog> não tem para onde devolver o foco e ele cairia no <body>.
+        const opener = letterState.member
+            && document.querySelector(`[data-letter-open="${letterState.member.id}"]`);
+        if (opener && !opener.contains(document.activeElement)) opener.focus();
+
         letterState.sequence++;
         letterState.member = null;
     });
