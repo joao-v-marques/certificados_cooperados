@@ -436,18 +436,51 @@ function plural(count, singular, pluralForm) {
     return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 
-/** Botão da carta na linha; quem ainda não tem carta salva ganha a marca de pendente. */
+// Folha com "+": ainda não há carta. Folha com check: carta salva.
+const LETTER_PENDING_ICON = `
+    <svg class="letter-action__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M9.25 1.75H4.5a1.25 1.25 0 0 0-1.25 1.25v10A1.25 1.25 0 0 0 4.5 14.25h7a1.25 1.25 0 0 0 1.25-1.25V5.25L9.25 1.75Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M8 7v4.5M5.75 9.25h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`;
+
+const LETTER_SAVED_ICON = `
+    <svg class="letter-action__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M9.25 1.75H4.5a1.25 1.25 0 0 0-1.25 1.25v10A1.25 1.25 0 0 0 4.5 14.25h7a1.25 1.25 0 0 0 1.25-1.25V5.25L9.25 1.75Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="m5.5 9.25 1.75 1.75 3.25-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+// O updatedAt é um instante (com hora); o formatDate da matriz só entende data.
+function formatSavedAt(instant) {
+    const date = new Date(instant);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("pt-BR");
+}
+
+/**
+ * Botão da carta na linha. Um botão só, que é ao mesmo tempo a ação e o estado:
+ * a marca "Pendente" ao lado sumia ao salvar, a célula encolhia e o botão
+ * mudava de lugar em relação às outras linhas.
+ */
 function letterCell(member) {
-    const pending = lettersByMember.has(member.id)
-        ? ""
-        : `<span class="badge badge--warning">Pendente</span>`;
+    const saved = lettersByMember.has(member.id);
+    const name = escapeHtml(member.name);
+
+    const savedAt = saved ? formatSavedAt(lettersByMember.get(member.id)) : "";
+    const title = saved
+        ? (savedAt ? `Carta salva em ${savedAt}` : "Carta salva")
+        : "Carta pendente: benefícios ainda não lançados";
+
+    const verb = saved ? "Abrir" : "Lançar";
+    const otherVerb = saved ? "Lançar" : "Abrir";
+    const stateText = saved ? "salva" : "pendente";
 
     return `
-        <span class="matrix__letter-content">
-            <button type="button" class="btn-link" data-letter-open="${member.id}"
-                    aria-label="Carta de ${escapeHtml(member.name)}">Carta</button>
-            ${pending}
-        </span>
+        <button type="button"
+                class="btn btn--secondary letter-action letter-action--${saved ? "saved" : "pending"}"
+                data-letter-open="${member.id}" aria-haspopup="dialog" title="${title}">
+            ${saved ? LETTER_SAVED_ICON : LETTER_PENDING_ICON}
+            <span class="letter-action__label" data-reserve="${otherVerb}"><span>${verb}</span></span><span
+                class="visually-hidden"> a carta de ${name}, ${stateText}</span>
+        </button>
     `;
 }
 

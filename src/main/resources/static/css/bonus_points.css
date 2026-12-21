@@ -391,12 +391,53 @@
   color: var(--color-text-muted);
 }
 
-/* Botão e marca de pendente lado a lado, sem quebrar a linha da matriz */
-.matrix__letter-content {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  white-space: nowrap;
+/* Botão da carta: o mesmo tamanho nos dois estados, para a coluna continuar
+   alinhada quando uma carta é salva. Mais baixo que o botão padrão para não
+   esticar a linha da matriz. */
+.letter-action {
+  height: 32px;
+}
+
+.letter-action__icon {
+  flex-shrink: 0;
+}
+
+/* "Lançar" e "Abrir" com a mesma largura: a palavra do outro estado fica
+   numa camada invisível na mesma célula do grid. O verbo visível precisa do
+   próprio span com grid-area; como texto solto, o auto-placement o jogaria
+   para a segunda linha. */
+.letter-action__label {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.letter-action__label > span,
+.letter-action__label::after {
+  grid-area: 1 / 1;
+}
+
+.letter-action__label::after {
+  content: attr(data-reserve);
+  visibility: hidden;
+}
+
+/* Pendente: a borda tracejada é a de um espaço ainda por preencher, e o âmbar
+   é o mesmo da contagem de pendentes. Dá para varrer a coluna atrás do que
+   falta sem ler linha a linha. */
+.letter-action--pending {
+  border-style: dashed;
+  border-color: var(--color-warning);
+  color: var(--color-warning-strong);
+}
+
+.letter-action--pending:hover:not(:disabled) {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+/* Salva: botão neutro, e só o check em verde. A linha resolvida fica quieta. */
+.letter-action--saved .letter-action__icon {
+  color: var(--color-success);
 }
 
 /* --------------------------------------------------------------------------
