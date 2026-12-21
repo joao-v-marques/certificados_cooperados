@@ -257,13 +257,18 @@
   margin-left: var(--space-8);
 }
 
-/* A cor da consequência só aparece no hover, para a coluna não ficar
-   gritando vermelho em toda linha ativa. */
-.members-table__status--deactivate:hover:not(:disabled) {
+/* A cor da consequência só aparece no hover e no foco do teclado, para a
+   coluna não ficar gritando vermelho em toda linha ativa. Fundo e borda
+   mudam junto com o texto: só a cor da letra passava despercebida. */
+.members-table__status--deactivate:is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger);
   color: var(--color-danger-text);
 }
 
-.members-table__status--reactivate:hover:not(:disabled) {
+.members-table__status--reactivate:is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success);
   color: var(--color-success-text);
 }
 
