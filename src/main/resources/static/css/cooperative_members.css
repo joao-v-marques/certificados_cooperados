@@ -95,18 +95,30 @@
 }
 
 /* Nome com largura fixa para todas as barras começarem no mesmo x; o número
-   fica numa coluna própria à direita, alinhado pelo algarismo. */
+   fica numa coluna própria à direita, alinhado pelo algarismo. Sem espaço
+   entre as linhas do grid: o período fica colado ao nome que ele explica. */
 .meter-list__row {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr) 6.5rem;
   align-items: center;
-  gap: var(--space-16);
+  gap: 0 var(--space-16);
 }
 
 .meter-list__name {
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--color-text);
+}
+
+/* Anos de nascimento da geração, na segunda linha do grid: assim a barra e o
+   número continuam na altura do nome, e não no meio das duas linhas. */
+.meter-list__period {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
 }
 
 /* Trilho num passo mais claro da mesma rampa do preenchimento, para a barra
@@ -171,17 +183,18 @@
   }
 }
 
-/* No celular a barra desce para baixo do nome, ocupando a linha inteira: lado
-   a lado ela ficaria curta demais para comparar. */
+/* No celular a barra desce para baixo do nome (e do período, quando há),
+   ocupando a linha inteira: lado a lado ela ficaria curta demais para
+   comparar. */
 @media (max-width: 599px) {
   .meter-list__row {
     grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: var(--space-8);
   }
 
   .meter-list__track {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
+    margin-top: var(--space-8);
   }
 }
 
