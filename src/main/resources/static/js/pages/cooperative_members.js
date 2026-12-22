@@ -178,14 +178,23 @@ function pluralYears(years) {
 // Mesmas faixas do enum Generation do backend (Pew Research, anos inclusivos).
 // É só a leitura da tela: a geração gravada continua sendo a calculada lá. Se
 // a régua mudar no Generation.java, mude aqui também.
+// Da mais velha para a mais nova, que é também a ordem de exibição no perfil.
 const GENERATIONS = [
-    {lastYear: 1945, label: "Geração silenciosa"},
-    {lastYear: 1964, label: "Baby Boomer"},
-    {lastYear: 1980, label: "Geração X"},
-    {lastYear: 1996, label: "Millennial (Geração Y)"},
-    {lastYear: 2012, label: "Geração Z"},
-    {lastYear: Infinity, label: "Geração Alpha"},
+    {code: "SILENT", firstYear: -Infinity, lastYear: 1945, label: "Geração silenciosa"},
+    {code: "BABY_BOOMER", firstYear: 1946, lastYear: 1964, label: "Baby Boomer"},
+    {code: "GEN_X", firstYear: 1965, lastYear: 1980, label: "Geração X"},
+    {code: "MILLENNIAL", firstYear: 1981, lastYear: 1996, label: "Millennial (Geração Y)"},
+    {code: "GEN_Z", firstYear: 1997, lastYear: 2012, label: "Geração Z"},
+    {code: "GEN_ALPHA", firstYear: 2013, lastYear: Infinity, label: "Geração Alpha"},
 ];
+
+// Anos de nascimento da faixa. As duas pontas são abertas na régua, então o
+// texto diz isso em vez de inventar um ano inicial ou final.
+function generationPeriod({firstYear, lastYear}) {
+    if (firstYear === -Infinity) return `Até ${lastYear}`;
+    if (lastYear === Infinity) return `A partir de ${firstYear}`;
+    return `${firstYear} – ${lastYear}`;
+}
 
 function generationOf(birthIso) {
     const year = Number(birthIso.slice(0, 4));
@@ -261,10 +270,6 @@ const RACES = [
     {code: "INDIGENOUS", label: "Indígena"},
     {code: "NOT_DECLARED", label: "Não declarada"},
 ];
-
-// Da geração mais velha para a mais nova, como no enum Generation. O rótulo
-// vem da própria API (generationLabel).
-const GENERATION_ORDER = ["SILENT", "BABY_BOOMER", "GEN_X", "MILLENNIAL", "GEN_Z", "GEN_ALPHA"];
 
 const UNKNOWN_LABEL = "Sem informação";
 
@@ -342,8 +347,9 @@ function renderPcd(active) {
         : `<strong>${percentFormat.format(pcd / active.length)}</strong> dos ativos`;
 }
 
-// Monta uma lista de medidores. `rows` é [{label, count, unknown}], já na
-// ordem de exibição; a barra é a parte do total de ativos.
+// Monta uma lista de medidores. `rows` é [{label, period, count, unknown}], já
+// na ordem de exibição; a barra é a parte do total de ativos e `period` é a
+// linha de apoio sob o nome, só para quem tem.
 function renderMeterList(list, rows, total) {
     list.innerHTML = "";
 
@@ -355,13 +361,14 @@ function renderMeterList(list, rows, total) {
         return;
     }
 
-    rows.forEach(({label, count, unknown}) => {
+    rows.forEach(({label, period, count, unknown}) => {
         const share = count / total;
         const row = document.createElement("li");
         row.className = unknown ? "meter-list__row is-unknown" : "meter-list__row";
 
         row.innerHTML = `
             <span class="meter-list__name">${escapeHtml(label)}</span>
+            ${period ? `<span class="meter-list__period">${escapeHtml(period)}</span>` : ""}
             <span class="meter-list__track" aria-hidden="true"><span class="meter-list__fill"></span></span>
             <span class="meter-list__figure">
                 <span class="meter-list__count">${integerFormat.format(count)}</span>
@@ -376,11 +383,15 @@ function renderMeterList(list, rows, total) {
 
 function renderProfile(active) {
     // Geração: só as que têm alguém, na ordem cronológica. Mostrar a Geração
-    // Alpha com zero, por exemplo, só ocuparia espaço.
-    const generationRows = GENERATION_ORDER
-        .map(code => {
-            const members = active.filter(member => member.generation === code);
-            return {label: members[0]?.generationLabel ?? code, count: members.length};
+    // Alpha com zero, por exemplo, só ocuparia espaço. O rótulo vem da API.
+    const generationRows = GENERATIONS
+        .map(generation => {
+            const members = active.filter(member => member.generation === generation.code);
+            return {
+                label: members[0]?.generationLabel ?? generation.label,
+                period: generationPeriod(generation),
+                count: members.length,
+            };
         })
         .filter(row => row.count > 0);
 
